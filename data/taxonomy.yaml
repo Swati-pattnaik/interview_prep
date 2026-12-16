@@ -1,0 +1,135 @@
+# Topic taxonomy. Add or remove freely; new entries are picked up on restart.
+# Tracks: research_engineer, data_science, llm_engineer, system_design
+
+research_engineer:
+  - Bias-variance tradeoff and double descent
+  - Backpropagation and computational graphs
+  - Vanishing/exploding gradients and remedies
+  - Weight initialization (Xavier, He, muP)
+  - SGD, momentum and Nesterov
+  - Adam, AdamW and decoupled weight decay
+  - Learning rate schedules (warmup, cosine, WSD)
+  - Batch normalization
+  - Layer normalization and RMSNorm
+  - Dropout and stochastic depth
+  - Residual connections and pre-norm vs post-norm
+  - Convolutional networks and receptive fields
+  - Recurrent networks, LSTM and GRU
+  - Scaled dot-product attention
+  - Multi-head, multi-query and grouped-query attention
+  - Positional encodings (sinusoidal, learned, RoPE, ALiBi)
+  - Transformer architecture end-to-end
+  - Mixture of Experts and routing
+  - State space models (S4, Mamba)
+  - Variational autoencoders and the ELBO
+  - GANs and training instabilities
+  - Diffusion models (DDPM, score matching)
+  - Flow matching and normalizing flows
+  - Contrastive learning (SimCLR, CLIP, InfoNCE)
+  - Self-supervised learning (MAE, BYOL, DINO)
+  - Vision transformers
+  - Graph neural networks and message passing
+  - Loss functions (cross-entropy, focal, label smoothing)
+  - Softmax numerical stability and log-sum-exp
+  - Mixed precision training (fp16, bf16, fp8)
+  - Data, tensor and pipeline parallelism
+  - ZeRO and FSDP
+  - Gradient checkpointing and memory budgets
+  - Scaling laws (Kaplan, Chinchilla)
+  - Generalization, overparameterization and implicit regularization
+  - Knowledge distillation
+  - Pruning and quantization
+  - Reinforcement learning basics (MDPs, Bellman, Q-learning)
+  - Policy gradients, PPO and GAE
+  - Debugging training runs (loss spikes, divergence)
+  - Implement in PyTorch/NumPy (attention, layers, optimizers)
+  - Reading and critiquing ML papers / experiment design
+
+data_science:
+  - Probability fundamentals and Bayes rule
+  - Common distributions and when they arise
+  - Maximum likelihood vs MAP estimation
+  - Central limit theorem and sampling distributions
+  - Confidence intervals and bootstrap
+  - Hypothesis testing, p-values, power
+  - Multiple testing correction (Bonferroni, FDR)
+  - A/B test design and sample size
+  - A/B pitfalls (peeking, novelty, SRM, network effects)
+  - Variance reduction (CUPED, stratification)
+  - Bayesian A/B testing
+  - Causal inference (potential outcomes, DAGs)
+  - Difference-in-differences and synthetic control
+  - Instrumental variables and regression discontinuity
+  - Propensity scores and matching
+  - Linear regression assumptions and diagnostics
+  - Regularization (ridge, lasso, elastic net)
+  - Logistic regression and calibration
+  - Decision trees, random forests
+  - Gradient boosting (XGBoost, LightGBM)
+  - SVMs and kernels
+  - k-means, GMMs and EM
+  - PCA, SVD and dimensionality reduction
+  - Feature engineering and leakage
+  - Class imbalance and resampling
+  - Cross-validation strategies (time series, grouped)
+  - Classification metrics (precision/recall, ROC-AUC, PR-AUC)
+  - Ranking metrics (NDCG, MAP, MRR)
+  - Time series forecasting (ARIMA, ETS, Prophet)
+  - Anomaly detection
+  - Product metrics and metric design
+  - Experimentation platform and guardrail metrics
+  - SQL (window functions, joins, aggregation)
+  - Pandas data manipulation
+  - Survival analysis
+  - Simpson's paradox and confounding
+  - Recommender basics (collaborative filtering, matrix factorization)
+  - Model interpretability (SHAP, LIME, PDP)
+
+llm_engineer:
+  - Tokenization (BPE, SentencePiece) and its pitfalls
+  - LLM pretraining objectives and data pipelines
+  - Supervised fine-tuning and instruction tuning
+  - LoRA, QLoRA and parameter-efficient fine-tuning
+  - RLHF (reward models, PPO)
+  - DPO and preference optimization variants
+  - RL with verifiable rewards and reasoning models
+  - Decoding strategies (greedy, beam, top-k, top-p, temperature)
+  - KV cache and its memory math
+  - Inference optimization (batching, paged attention, speculative decoding)
+  - Quantization for LLM inference (GPTQ, AWQ, int8/int4)
+  - FlashAttention
+  - Long context (RoPE scaling, sliding window, ring attention)
+  - Embeddings and vector search (ANN, HNSW, IVF)
+  - RAG architecture (chunking, retrieval, reranking)
+  - Advanced RAG (hybrid search, query rewriting, GraphRAG)
+  - Prompt engineering and in-context learning
+  - Structured outputs and function/tool calling
+  - Agents (ReAct, planning, multi-agent, memory)
+  - LLM evaluation (benchmarks, LLM-as-judge, contamination)
+  - Hallucination detection and mitigation
+  - LLM safety, jailbreaks and prompt injection
+  - Multimodal LLMs (vision-language models)
+  - Synthetic data generation
+  - Cost/latency tradeoffs and model routing
+  - Guardrails and production monitoring for LLM apps
+  - Implement LLM components in code (sampling, LoRA layer, BPE)
+
+system_design:
+  - Design a recommendation system (feed/home page)
+  - Design a search ranking system
+  - Design an ads click-through-rate prediction system
+  - Design a fraud detection system
+  - Design a RAG-based enterprise Q&A assistant
+  - Design an LLM serving platform
+  - Design a content moderation system
+  - Design an ML feature store
+  - Design an experimentation (A/B testing) platform
+  - Design a training pipeline for a large model on a cluster
+  - Design a real-time anomaly detection pipeline
+  - Design an embedding-based similar-item retrieval system
+  - Design a demand forecasting system
+  - Design an LLM evaluation and monitoring pipeline
+  - Design a personalized notification system
+  - Model monitoring, drift detection and retraining
+  - Online vs offline inference and feature freshness
+  - Data labeling and active learning pipelines

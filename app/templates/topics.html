@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block body %}
+<header class="page-head"><h1>Topic strength</h1>
+<p class="muted">{{ covered }} of {{ total }} topics covered. Colour = weighted recent score (red weak → green strong). Weak and stale topics are chosen for review more often.</p></header>
+{% for track, rows in by_track.items() %}
+<section class="card">
+  <h3>{{ TRACK_LABEL[track] }}</h3>
+  <div class="grid">
+  {% for t in rows %}
+    {% set s = t.ewma_score %}
+    <div class="cell {% if s is none %}unseen{% elif s < 4 %}s0{% elif s < 6 %}s1{% elif s < 7 %}s2{% elif s < 8.5 %}s3{% else %}s4{% endif %}"
+      title="{{ t.miss_summary or '' }}">
+      <div class="name">{{ t.name }}</div>
+      <div class="small">{% if s is none %}not asked yet{% else %}{{ '%.1f' % s }} · ×{{ t.times_asked }} · {{ t.last_seen }}{% endif %}</div>
+      {% if t.miss_summary and t.miss_summary != 'solid' %}<div class="small miss">{{ t.miss_summary }}</div>{% endif %}
+    </div>
+  {% endfor %}
+  </div>
+</section>
+{% endfor %}
+{% endblock %}

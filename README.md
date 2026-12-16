@@ -1,2 +1,58 @@
-# interview_prep
-A local Mac app that emails you 10 ML, data science and LLM interview questions at 7 AM, mixing new topics with review. Claude grades your answers, tracks your weak spots and suggests reading for anything below 7/10. If you haven't submitted, it reminds you every 2 hours from noon to 8 PM. It runs in the background until you stop it.
+# Interview Prep: daily ML / DS / LLM drill
+
+A local web app at **http://127.0.0.1:8765** that runs in the background (launchd) and:
+
+- **07:00**: picks 10 slots (**5 new topics, 2 from the last 7 days, 3 older covered topics**, weak and stale first) and has Claude (`claude -p`, Opus) write the questions. Then emails you that they're ready.
+- **12:00, 14:00, 16:00, 18:00, 20:00**: emails a reminder while today's set is unanswered or only partly answered (not submitted). Each email says how many you've drafted and when the next one comes. Submitting stops them. You can change the times and interval in Settings.
+- **On submit**: Claude grades all 10 against rubrics (0–10, **<7 = wrong**), updates per-topic strength, finds reading for each wrong answer with web search (every URL is checked to load), and emails a report card.
+- **Next day**: an unsubmitted set expires, its questions count as 0, and those topics come back in review.
+- If the Mac is asleep when something is due, the app catches up when it wakes. It sends only the latest missed reminder, not a burst, and nothing after 20:30. It checks state every minute.
+
+Tracks: ML Research Engineer, Data Scientist, LLM/AI Engineer, ML System Design (one design question every other day). At least 2 coding and 2 LLM questions a day.
+Edit topics in `data/taxonomy.yaml`; new topics are picked up on restart.
+
+## Setup
+```sh
+make install   # venv + deps + DB + launchd service (starts at login, restarts on crash)
+make email     # one-time: Gmail address + App Password → macOS Keychain
+```
+Gmail App Password: https://myaccount.google.com/apppasswords (needs 2-Step Verification).
+Then open Settings → **Send test email**.
+
+## Stopping the service
+The app runs in the background until you stop it. From the project folder:
+```sh
+cd path/to/interview-prep
+make stop        # stop now; stays stopped across logins and reboots
+make start       # turn it back on
+make uninstall   # remove the background service entirely (your data in data/prep.db is kept)
+```
+Without `make`, the same thing with launchctl:
+```sh
+launchctl disable gui/$(id -u)/com.interviewprep            # keep it from starting at login
+launchctl bootout gui/$(id -u)/com.interviewprep            # stop it now
+rm ~/Library/LaunchAgents/com.interviewprep.plist           # (optional) remove it completely
+```
+Check it's stopped with `make status` (prints "not running") or by opening http://127.0.0.1:8765 (it won't load).
+Don't just `kill` the process: launchd restarts it automatically.
+
+## Service control
+| | |
+|---|---|
+| `make status` | is it running + today's state |
+| `make stop` | stop it; stays stopped across logins until `make start` |
+| `make start` / `make restart` | |
+| `make uninstall` | remove the service (data kept) |
+| `make logs` | tail `~/Library/Logs/interview-prep/app.log` |
+
+## Storage
+SQLite at `data/prep.db`. Every question, answer, rubric, model answer, feedback and note is stored **zlib-compressed** (about 5–10× smaller), and the DB is `VACUUM`ed monthly. Nothing is deleted.
+Claude never sees raw history. Each topic keeps a bounded summary (score average, last seen, a ≤300-char "what you keep getting wrong"), so prompt size stays flat however long you use the app.
+
+## Dev
+```sh
+make test                                  # uses fake Claude, no network
+FAKE_CLAUDE=1 make run                     # UI without calling Claude
+.venv/bin/python -m app.cli tick --now 2026-12-17T12:05   # simulate a time
+.venv/bin/python -m app.cli regenerate     # new set for today (if unsubmitted)
+```

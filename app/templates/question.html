@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block body %}
+<p><a href="/report/{{ ds.date }}">← Report for {{ ds.date }}</a></p>
+<section class="card q">
+  <div class="q-head">
+    <span class="num">{{ q.position }}</span>
+    <div class="grow"><h2>{{ q.title }}</h2><div class="meta">{% include "_badges.html" %} <span class="muted">{{ q.topic }}</span></div></div>
+    {% if q.score is not none %}<span class="score">{{ '%g' % q.score }}</span>{% endif %}
+  </div>
+  <div class="md">{{ q.prompt | md }}</div>
+  <h3>Your answer</h3>
+  {% if q.answer %}<pre class="answer">{{ q.answer }}</pre>{% else %}<p class="muted">(blank)</p>{% endif %}
+  {% if q.feedback %}<h3>Feedback</h3><div class="md">{{ q.feedback | md }}</div>{% endif %}
+  {% if ds.status != 'open' %}<h3>Model answer</h3><div class="md">{{ q.model_answer | md }}</div>{% endif %}
+</section>
+{% endblock %}

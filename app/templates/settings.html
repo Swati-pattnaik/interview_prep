@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block body %}
+<header class="page-head"><h1>Settings</h1>{% if msg %}<p class="card notice">{{ msg }}</p>{% endif %}</header>
+<form class="card form" method="post" action="/settings">
+  <label>Gmail address (sender) <input name="email_from" value="{{ vals.email_from }}"></label>
+  <label>Send reminders to <input name="email_to" value="{{ vals.email_to }}" placeholder="same as sender"></label>
+  <p class="muted small">The Gmail App Password lives in the macOS Keychain. Set it with <code>make email</code>.</p>
+  <label>Generate questions at <input type="time" name="generate_time" value="{{ vals.generate_time }}"></label>
+  <label>First reminder if unsubmitted at <input type="time" name="reminder_time" value="{{ vals.reminder_time }}"></label>
+  <label>Then remind every (hours) <input type="number" min="0.5" max="12" step="0.5" name="reminder_interval_hours" value="{{ vals.reminder_interval_hours }}"></label>
+  <label>Last reminder at <input type="time" name="reminder_end_time" value="{{ vals.reminder_end_time }}"></label>
+  <label>Pass mark (score below = wrong) <input type="number" min="1" max="10" step="0.5" name="pass_score" value="{{ vals.pass_score }}"></label>
+  <label>Model: generate <input name="model_generate" value="{{ vals.model_generate }}"></label>
+  <label>Model: grade <input name="model_grade" value="{{ vals.model_grade }}"></label>
+  <label>Model: materials <input name="model_materials" value="{{ vals.model_materials }}"></label>
+  <button class="btn primary">Save</button>
+</form>
+<div class="card row">
+  <form method="post" action="/settings/test-email"><button class="btn">Send test email</button></form>
+  <form method="post" action="/settings/regenerate" onsubmit="return confirm('Discard today\'s unsubmitted questions and drafts and generate a new set?')">
+    <button class="btn">Regenerate today's set</button></form>
+</div>
+{% endblock %}

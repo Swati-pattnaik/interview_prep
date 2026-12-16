@@ -1,0 +1,4 @@
+<span class="badge track-{{ q.track }}">{{ TRACK_LABEL[q.track] }}</span>
+<span class="badge type">{{ q.qtype }}</span>
+<span class="badge">{{ q.difficulty }}</span>
+{% if q.slot != 'new' %}<span class="badge review">review · {{ q.slot }}</span>{% endif %}

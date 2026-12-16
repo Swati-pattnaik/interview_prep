@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block body %}
+<header class="page-head"><h1>History</h1></header>
+<section class="card">
+  <h3>Recent days</h3>
+  <div class="days">
+  {% for d in days %}
+    <a class="day {{ d.status }}" href="/report/{{ d.date }}" title="{{ d.status }}">
+      <span>{{ d.date[5:] }}</span><b>{{ '%.1f' % d.avg if d.avg is not none else '–' }}</b></a>
+  {% else %}<p class="muted">Nothing yet.</p>{% endfor %}
+  </div>
+</section>
+<form class="filters" method="get">
+  <input name="q" value="{{ q }}" placeholder="Search title or topic">
+  <select name="track"><option value="">All tracks</option>
+    {% for k, v in TRACK_LABEL.items() %}<option value="{{ k }}" {% if k == track %}selected{% endif %}>{{ v }}</option>{% endfor %}
+  </select>
+  <select name="max_score"><option value="">Any score</option>
+    <option value="6.9" {% if max_score == 6.9 %}selected{% endif %}>Wrong only (&lt;7)</option></select>
+  <button class="btn">Filter</button>
+</form>
+<table class="list">
+  <thead><tr><th>Date</th><th>Question</th><th>Topic</th><th>Type</th><th>Score</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr><td>{{ r.date }}</td><td><a href="/q/{{ r.id }}">{{ r.title }}</a></td>
+    <td><span class="badge track-{{ r.track }}">{{ TRACK_LABEL[r.track] }}</span> {{ r.topic }}</td>
+    <td>{{ r.qtype }}{% if r.slot != 'new' %} · review{% endif %}</td>
+    <td class="{{ 'fail' if r.score is not none and r.score < 7 else '' }}">{{ '%g' % r.score if r.score is not none else '–' }}</td></tr>
+  {% else %}<tr><td colspan="5" class="muted">No questions yet.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% endblock %}

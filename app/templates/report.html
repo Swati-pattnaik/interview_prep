@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block body %}
+<header class="page-head">
+  <h1>Report card · {{ iso }}</h1>
+  {% if ds.status in ('submitted', 'graded') %}
+    <div class="card notice" id="pending" data-iso="{{ iso }}" data-status="{{ ds.status }}" data-err="{{ 1 if ds.last_error else '' }}">
+      {% if ds.status == 'submitted' %}Claude is grading your answers…{% else %}Graded. Finding reading material for missed questions…{% endif %}
+      This takes a few minutes; the page refreshes itself.
+      {% if ds.last_error %}<p class="error">Last attempt failed: {{ ds.last_error }}</p>
+      <form method="post" action="/retry/{{ iso }}"><button class="btn">Retry now</button></form>{% endif %}
+    </div>
+  {% elif ds.status == 'expired' %}
+    <p class="notice card">This day expired without being submitted. Every question counted as 0, so these topics will come back.</p>
+  {% endif %}
+  {% if avg is not none %}
+    <div class="scoreline"><span class="big">{{ '%.1f' % avg }}</span><span class="muted">/10 average ·
+    {{ qs | selectattr('score', 'lt', pass_score) | list | length }} below {{ pass_score | int }}</span></div>
+  {% endif %}
+</header>
+
+{% for q in qs %}
+<section class="card q {% if q.score is not none %}{{ 'pass' if q.score >= pass_score else 'fail' }}{% endif %}">
+  <div class="q-head">
+    <span class="num">{{ q.position }}</span>
+    <div class="grow">
+      <h2>{{ q.title }}</h2>
+      <div class="meta">{% include "_badges.html" %} <span class="muted">{{ q.topic }}</span></div>
+    </div>
+    {% if q.score is not none %}<span class="score">{{ '%g' % q.score }}</span>{% endif %}
+  </div>
+  <details><summary>Question</summary><div class="md">{{ q.prompt | md }}</div></details>
+  <h3>Your answer</h3>
+  {% if q.answer %}<pre class="answer">{{ q.answer }}</pre>{% else %}<p class="muted">(blank)</p>{% endif %}
+  {% if q.feedback %}<h3>Feedback</h3><div class="md">{{ q.feedback | md }}</div>{% endif %}
+  {% if ds.status in ('graded','done','expired') %}
+  <details><summary>Model answer</summary><div class="md">{{ q.model_answer | md }}</div></details>
+  <details><summary>Rubric</summary><div class="md">{{ q.rubric | md }}</div></details>
+  {% endif %}
+  {% if q.materials %}
+    <div class="materials">
+      <h3>Read this</h3>
+      {% for m in q.materials if m.note %}<div class="md note">{{ m.note | md }}</div>{% endfor %}
+      <ul>
+      {% for m in q.materials if m.url and m.verified %}<li><a href="{{ m.url }}" target="_blank" rel="noopener">{{ m.title }}</a></li>{% endfor %}
+      </ul>
+      {% set unverified = q.materials | selectattr('url') | rejectattr('verified') | list %}
+      {% if unverified %}<p class="muted small">Not shown: {{ unverified | length }} link(s) that failed to load.</p>{% endif %}
+    </div>
+  {% endif %}
+</section>
+{% endfor %}
+{% endblock %}
+{% block scripts %}<script src="/static/app.js"></script>{% endblock %}

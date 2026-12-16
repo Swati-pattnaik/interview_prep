@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block head %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/lib/codemirror.min.css">
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/lib/codemirror.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/python/python.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/sql/sql.min.js"></script>
+{% endblock %}
+{% block body %}
+<header class="page-head">
+  <h1>Today · {{ iso }}</h1>
+  {% if ds %}<p class="muted">Answer all 10, then submit for grading. Drafts autosave. Reminders every {{ reminder_interval }}h from {{ reminder_time }} to {{ reminder_end }} until you submit.</p>{% endif %}
+</header>
+
+{% if not ds %}
+  <section class="card empty" id="empty">
+    <p>Today's questions are generated at <b>{{ generate_time }}</b>.</p>
+    <form method="post" action="/generate-now"><button class="btn">Generate now</button></form>
+    <p class="muted" id="gen-status"></p>
+  </section>
+{% else %}
+<form method="post" action="/submit/{{ iso }}" id="answers">
+  {% for q in qs %}
+  <section class="card q" id="q{{ q.position }}">
+    <div class="q-head">
+      <span class="num">{{ q.position }}</span>
+      <div>
+        <h2>{{ q.title }}</h2>
+        <div class="meta">{% include "_badges.html" %} <span class="muted">{{ q.topic }}</span></div>
+      </div>
+    </div>
+    <div class="prompt md">{{ q.prompt | md }}</div>
+    <textarea name="answer_{{ q.id }}" data-qid="{{ q.id }}" data-code="{{ 1 if q.qtype == 'coding' else 0 }}"
+      rows="{{ 14 if q.qtype in ('coding','design') else 8 }}"
+      placeholder="{{ 'Write your code here…' if q.qtype == 'coding' else 'Your answer…' }}">{{ q.draft }}</textarea>
+    <div class="saved muted" id="saved-{{ q.id }}"></div>
+  </section>
+  {% endfor %}
+  <div class="submit-bar">
+    <span class="muted" id="progress"></span>
+    <button class="btn primary" type="submit"
+      onclick="return confirm('Submit all answers for grading? Blank answers count as 0.')">Submit all for grading</button>
+  </div>
+</form>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="/static/app.js"></script>{% endblock %}
