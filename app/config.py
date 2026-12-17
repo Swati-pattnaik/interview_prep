@@ -6,6 +6,8 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = Path(os.environ.get("PREP_DATA_DIR", ROOT / "data"))
 DB_PATH = Path(os.environ.get("PREP_DB", DATA_DIR / "prep.db"))
 TAXONOMY_PATH = Path(os.environ.get("PREP_TAXONOMY", ROOT / "data" / "taxonomy.yaml"))
+# Topics added from your resume go here instead, so they stay out of git (see .gitignore).
+TAXONOMY_LOCAL_PATH = Path(os.environ.get("PREP_TAXONOMY_LOCAL", ROOT / "data" / "taxonomy.local.yaml"))
 PROMPTS_DIR = ROOT / "app" / "prompts"
 LOG_DIR = Path.home() / "Library" / "Logs" / "interview-prep"
 

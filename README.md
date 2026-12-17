@@ -10,12 +10,12 @@ A local web app at **http://127.0.0.1:8765** that runs in the background (launch
 
 - **Difficulty** is per topic: easy → medium → hard → expert. Every topic starts easy, goes up a level after 2 passing answers in a row (changeable in Settings), and drops a level after a wrong or skipped answer.
 
-- **Resume (optional, Profile page)**: upload a PDF or paste text. Claude matches your skills to topics (asked first), adds missing ones to `data/taxonomy.yaml`, and builds a bank of angles for each project. Then one older-review slot a day becomes a question about one of your projects (5 new, 2 recent, 2 older, 1 project). Remove the resume to go back to 5/2/3.
+- **Resume (optional, Profile page)**: upload a PDF or paste text. Claude matches your skills to topics (asked first), adds missing ones to `data/taxonomy.local.yaml` (git-ignored, so your resume details stay out of git), and builds a bank of angles for each project. Then one older-review slot a day becomes a question about one of your projects (5 new, 2 recent, 2 older, 1 project). Remove the resume to go back to 5/2/3.
 - **Quick revision**: 5 multiple-choice questions a day on the basics (formulas, definitions, what abbreviations like MAPE or DPO stand for), on top of the written ones. They're marked the moment you submit, show the answer and an explanation on the report card, and don't count toward the average or topic levels. Topics you got wrong come back sooner. Set `mcq` in `config.yaml` (0 turns them off).
 - **Tracks (Profile page)**: tick which tracks to practise: Research Eng, Data Science, LLM / AI Eng, System Design and DSA (data structures and algorithms, framed for ML, DS and AI coding rounds, always asked as coding questions). All are on by default; the next set uses only the ticked ones.
 
 Tracks: ML Research Engineer, Data Scientist, LLM/AI Engineer, ML System Design (one design question every other day). At least 2 coding and 2 LLM questions a day.
-Edit topics in `data/taxonomy.yaml`; new topics are picked up on restart.
+Edit topics in `data/taxonomy.yaml` (shared) or `data/taxonomy.local.yaml` (your own, git-ignored); new topics are picked up on restart.
 Change how many questions you get (new, recent and older reviews, minimum coding and LLM questions, quick-revision MCQs) in `config.yaml`, then `make restart`.
 
 ## Setup

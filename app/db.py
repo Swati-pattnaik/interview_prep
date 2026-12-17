@@ -96,7 +96,7 @@ CREATE TABLE IF NOT EXISTS resume (
     status TEXT NOT NULL,          -- reading | done | error
     parsed_at TEXT,
     summary_z BLOB,
-    added_topics TEXT,             -- JSON [[track, name], ...] appended to taxonomy.yaml by the last read
+    added_topics TEXT,             -- JSON [[track, name], ...] appended to taxonomy.local.yaml by the last read
     last_error TEXT
 );
 CREATE TABLE IF NOT EXISTS projects (
@@ -158,11 +158,16 @@ def migrate(conn: sqlite3.Connection) -> None:
 
 
 def seed_topics(conn: sqlite3.Connection) -> None:
-    if not config.TAXONOMY_PATH.exists():
-        return
-    taxonomy = yaml.safe_load(config.TAXONOMY_PATH.read_text())
+    """Topics from taxonomy.yaml plus your own taxonomy.local.yaml (topics added from the resume)."""
+    for path in (config.TAXONOMY_PATH, config.TAXONOMY_LOCAL_PATH):
+        if path.exists():
+            _seed_file(conn, path)
+
+
+def _seed_file(conn: sqlite3.Connection, path) -> None:
+    taxonomy = yaml.safe_load(path.read_text()) or {}
     for track, topics in taxonomy.items():
-        for name in topics:
+        for name in topics or []:
             conn.execute(
                 "INSERT OR IGNORE INTO topics(track, name) VALUES (?, ?)", (track, name)
             )

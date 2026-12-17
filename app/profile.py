@@ -2,7 +2,7 @@
 
 Saving a resume stores its text, then Claude reads it (task "resume") to:
 - match the ML / DS / AI skills on it to topics in the taxonomy (they're marked on_resume and asked first),
-- propose topics the taxonomy is missing, which are appended to data/taxonomy.yaml,
+- propose topics the taxonomy is missing, which are appended to data/taxonomy.local.yaml (git-ignored),
 - list the projects, each with a bank of angles to probe. Every project becomes a topic in the
   "projects" track, so it gets a score, a difficulty level and reviews like any other topic.
 """
@@ -123,7 +123,7 @@ def _apply(out: dict, taxonomy: dict[str, list[str]]) -> None:
             new_topics.append((track, name))
             by_name[name.casefold()] = (track, name)
 
-    # File first: if taxonomy.yaml can't be updated, nothing in the database changes either.
+    # File first: if taxonomy.local.yaml can't be updated, nothing in the database changes either.
     append_to_taxonomy(new_topics)
 
     with db.tx() as conn:
@@ -172,12 +172,20 @@ def _yaml_item(name: str, comment: str) -> str:
     raise ValueError(f"can't write topic name {name!r} to YAML")
 
 
+LOCAL_HEADER = """# Your own topics, added from your resume on the Profile page. Read together with taxonomy.yaml.
+# This file is git-ignored, so it never leaves your computer through git. Edit freely; restart to apply.
+"""
+
+
 def append_to_taxonomy(new_topics: list[tuple[str, str]]) -> None:
-    """Append topics at the end of their track's list in taxonomy.yaml, keeping the file's comments and order."""
+    """Append topics to their track's list in taxonomy.local.yaml, keeping the file's comments and order.
+
+    That file is git-ignored: topics taken from your resume are personal, so they stay out of the shared taxonomy.yaml.
+    """
     if not new_topics:
         return
-    path = config.TAXONOMY_PATH
-    lines = path.read_text().splitlines()
+    path = config.TAXONOMY_LOCAL_PATH
+    lines = path.read_text().splitlines() if path.exists() else LOCAL_HEADER.splitlines()
     comment = f"from resume, {date.today().isoformat()}"
     for track, name in new_topics:
         try:
@@ -192,7 +200,7 @@ def append_to_taxonomy(new_topics: list[tuple[str, str]]) -> None:
             end -= 1
         lines.insert(end, _yaml_item(name, comment))
     text = "\n".join(lines) + "\n"
-    parsed = yaml.safe_load(text)
+    parsed = yaml.safe_load(text) or {}
     for track, name in new_topics:
         if name not in (parsed.get(track) or []):
             raise ValueError(f"updating {path} failed: {name!r} not found under {track} after the edit")

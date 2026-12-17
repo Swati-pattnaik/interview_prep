@@ -18,6 +18,7 @@ def fresh_db(tmp_path, monkeypatch):
     tax = tmp_path / "taxonomy.yaml"
     tax.write_text((config.ROOT / "data" / "taxonomy.yaml").read_text())
     monkeypatch.setattr(config, "TAXONOMY_PATH", tax)
+    monkeypatch.setattr(config, "TAXONOMY_LOCAL_PATH", tmp_path / "taxonomy.local.yaml")
     db.init_db()
     yield
 

@@ -71,7 +71,7 @@
 {% if topics %}
 <section class="sheet plain">
   <h2>Topics from your resume</h2>
-  <p class="muted small">These come first when new topics are picked.{% if resume.added_topics %} New to the topic list (added to <code>data/taxonomy.yaml</code>) are shown in amber.{% endif %}</p>
+  <p class="muted small">These come first when new topics are picked.{% if resume.added_topics %} New to the topic list (added to <code>data/taxonomy.local.yaml</code>, which stays out of git) are shown in amber.{% endif %}</p>
   {% set added = resume.added_topics | map('last') | list %}
   {% for track, items in topics | groupby('track') %}
     <h3><span class="track track-{{ track }}"></span>{{ TRACK_LABEL[track] }}</h3>

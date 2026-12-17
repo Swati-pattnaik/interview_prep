@@ -365,10 +365,14 @@ def test_resume_pdf_text():
 def test_resume_read_adds_topics_and_projects():
     import yaml
     from app import config, profile
+    shared_before = config.TAXONOMY_PATH.read_text()
     save_and_read()
-    data = yaml.safe_load(config.TAXONOMY_PATH.read_text())
-    assert "Fake topic: LLM evals" in data["llm_engineer"]
-    assert "# from resume" in config.TAXONOMY_PATH.read_text()
+    # New topics go to the git-ignored local file; the shared taxonomy.yaml is untouched.
+    assert config.TAXONOMY_PATH.read_text() == shared_before
+    data = yaml.safe_load(shared_before)
+    local = config.TAXONOMY_LOCAL_PATH.read_text()
+    assert yaml.safe_load(local) == {"llm_engineer": ["Fake topic: LLM evals"]}
+    assert local.startswith("# Your own topics") and "# from resume" in local
     p = profile.load_profile()
     assert p["resume"]["status"] == "done"
     assert {t["name"] for t in p["topics"]} == {data["research_engineer"][0], "Fake topic: LLM evals"}
@@ -376,7 +380,7 @@ def test_resume_read_adds_topics_and_projects():
     assert all(x["angles"] == 6 and len(x["bank"]) == 6 for x in p["projects"])
     # Reading again doesn't duplicate anything
     profile.parse_resume()
-    assert config.TAXONOMY_PATH.read_text().count("Fake topic: LLM evals") == 1
+    assert config.TAXONOMY_LOCAL_PATH.read_text().count("Fake topic: LLM evals") == 1
     with db.tx() as conn:
         assert conn.execute("SELECT COUNT(*) FROM project_angles").fetchone()[0] == 12
 
@@ -571,3 +575,14 @@ def test_profile_track_form():
         r = c.post("/profile/tracks", data={}, follow_redirects=False)
         assert "at%20least%20one" in r.headers["location"]
         assert json.loads(db.get_setting(selector.TRACKS_OFF_KEY)) == off   # unchanged
+
+
+def test_local_taxonomy_is_seeded_and_git_ignored():
+    import subprocess
+    from app import config
+    config.TAXONOMY_LOCAL_PATH.write_text("dsa:\n  - My own topic  # from resume, 2026-12-17\n")
+    db.init_db()
+    with db.tx() as conn:
+        assert conn.execute("SELECT 1 FROM topics WHERE track='dsa' AND name='My own topic'").fetchone()
+    ignored = subprocess.run(["git", "check-ignore", "-q", "data/taxonomy.local.yaml"], cwd=config.ROOT)
+    assert ignored.returncode == 0
