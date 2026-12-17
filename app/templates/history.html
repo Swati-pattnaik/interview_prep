@@ -1,33 +1,38 @@
 {% extends "base.html" %}
 {% block body %}
-<header class="page-head"><h1>History</h1></header>
-<section class="card">
-  <h3>Recent days</h3>
+<header class="page-head">
+  <h1>History</h1>
+  <p class="muted">Each day's average. Open a day to see its report card.</p>
+</header>
+<section class="sheet plain">
   <div class="days">
   {% for d in days %}
-    <a class="day {{ d.status }}" href="/report/{{ d.date }}" title="{{ d.status }}">
-      <span>{{ d.date[5:] }}</span><b>{{ '%.1f' % d.avg if d.avg is not none else '–' }}</b></a>
-  {% else %}<p class="muted">Nothing yet.</p>{% endfor %}
+    <a class="day {{ d.status }}" href="/report/{{ d.date }}" title="{{ {'open': 'In progress', 'submitted': 'Grading', 'graded': 'Grading', 'done': 'Graded', 'expired': 'Not submitted'}.get(d.status, d.status) }}">
+      <span>{{ d.date[8:] }}/{{ d.date[5:7] }}</span><b>{{ '%.1f' % d.avg if d.avg is not none else '–' }}</b></a>
+  {% else %}<p class="muted">Your graded days will show here.</p>{% endfor %}
   </div>
 </section>
-<form class="filters" method="get">
-  <input name="q" value="{{ q }}" placeholder="Search title or topic">
-  <select name="track"><option value="">All tracks</option>
+
+<form class="filters" method="get" role="search">
+  <input name="q" value="{{ q }}" placeholder="Search by title or topic" aria-label="Search by title or topic">
+  <select name="track" aria-label="Track"><option value="">All tracks</option>
     {% for k, v in TRACK_LABEL.items() %}<option value="{{ k }}" {% if k == track %}selected{% endif %}>{{ v }}</option>{% endfor %}
   </select>
-  <select name="max_score"><option value="">Any score</option>
-    <option value="6.9" {% if max_score == 6.9 %}selected{% endif %}>Wrong only (&lt;7)</option></select>
+  <select name="max_score" aria-label="Score"><option value="">Any score</option>
+    <option value="6.9" {% if max_score == 6.9 %}selected{% endif %}>Missed only (below 7)</option></select>
   <button class="btn">Filter</button>
 </form>
+<div class="sheet plain scroll">
 <table class="list">
-  <thead><tr><th>Date</th><th>Question</th><th>Topic</th><th>Type</th><th>Score</th></tr></thead>
+  <thead><tr><th>Date</th><th>Question</th><th>Topic</th><th>Type</th><th class="num">Score</th></tr></thead>
   <tbody>
   {% for r in rows %}
-    <tr><td>{{ r.date }}</td><td><a href="/q/{{ r.id }}">{{ r.title }}</a></td>
-    <td><span class="badge track-{{ r.track }}">{{ TRACK_LABEL[r.track] }}</span> {{ r.topic }}</td>
-    <td>{{ r.qtype }}{% if r.slot != 'new' %} · review{% endif %}</td>
-    <td class="{{ 'fail' if r.score is not none and r.score < 7 else '' }}">{{ '%g' % r.score if r.score is not none else '–' }}</td></tr>
-  {% else %}<tr><td colspan="5" class="muted">No questions yet.</td></tr>{% endfor %}
+    <tr><td class="muted nowrap">{{ r.date }}</td><td><a href="/q/{{ r.id }}">{{ r.title }}</a></td>
+    <td><span class="track track-{{ r.track }}" title="{{ TRACK_LABEL[r.track] }}"></span>{{ r.topic }}</td>
+    <td>{{ QTYPE_LABEL.get(r.qtype, r.qtype) }}{% if r.slot != 'new' %}, review{% endif %}</td>
+    <td class="num {{ 'fail' if r.score is not none and r.score < 7 else '' }}">{{ '%g' % r.score if r.score is not none else '–' }}</td></tr>
+  {% else %}<tr><td colspan="5" class="muted">No questions match.</td></tr>{% endfor %}
   </tbody>
 </table>
+</div>
 {% endblock %}

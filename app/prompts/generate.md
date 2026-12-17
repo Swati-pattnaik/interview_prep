@@ -9,7 +9,11 @@ Slot fields:
   - `coding`: a self-contained coding task in Python (NumPy/PyTorch/pandas) or SQL, solvable in 15-25 minutes. State the function signature and inputs/outputs. The answer is not executed, so it is graded on correctness by reading.
   - `llm`: LLM/AI-engineering question (training, fine-tuning, inference, RAG, agents, evals), practical and production-minded.
   - `design`: ML system design prompt with scale/constraints; the candidate is expected to cover problem framing, data, features, model, training, serving, evaluation and monitoring.
-- `difficulty`: medium or hard, for mid/senior level. Hard means follow-up depth that a strong senior would handle.
+- `difficulty`: the candidate's current level on this topic. Every topic starts at easy and moves up as the candidate answers it correctly, so match the level exactly:
+  - `easy`: the core mechanism or definition applied to a simple, concrete case. One step, no tricks. Coding: a short, standard function.
+  - `medium`: a typical mid-level interview question with some tradeoffs or a second step.
+  - `hard`: senior level, with follow-up depth, edge cases and failure modes a strong senior would handle.
+  - `expert`: staff or research level. Open-ended, combines several concepts, and may involve recent methods or papers.
 - `slot`: `new` = first time on this topic. `recent`/`older` = a REVIEW topic: `previous_question` is what was asked before and `miss_summary` is what the candidate got wrong. Write a DIFFERENT question (new angle or variant) that specifically re-tests the missed concepts. Never repeat the previous question.
 
 For each question return:

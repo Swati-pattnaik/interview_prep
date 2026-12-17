@@ -59,15 +59,15 @@ def send_ready(day_iso: str, titles: list[str]) -> None:
     lines = "\n".join(f"{i}. {t}" for i, t in enumerate(titles, 1))
     items = "".join(f"<li>{t}</li>" for t in titles)
     send(
-        f"Today's 10 interview questions are ready ({day_iso})",
+        f"Today's {len(titles)} interview questions are ready ({day_iso})",
         f"Your questions for {day_iso}:\n\n{lines}\n\nAnswer here: {config.APP_URL}",
         _wrap(f"<h2>Today's questions ({day_iso})</h2><ol>{items}</ol>"),
     )
 
 
 def send_reminder(day_iso: str, answered: int, next_at: str | None = None) -> None:
-    left = 10 - answered
-    state = "not started" if answered == 0 else f"partially answered ({answered}/10 drafted)"
+    left = config.SET_SIZE - answered
+    state = "not started" if answered == 0 else f"partially answered ({answered}/{config.SET_SIZE} drafted)"
     nxt = f"Next reminder at {next_at} if still not submitted." if next_at else "This is the last reminder today."
     send(
         f"Reminder: {left} interview question{'s' if left != 1 else ''} left, not submitted yet",

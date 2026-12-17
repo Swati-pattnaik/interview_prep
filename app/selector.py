@@ -1,4 +1,4 @@
-"""Pick today's 10 question slots: 5 new topics, 2 from the last 7 days, 3 older covered topics.
+"""Pick today's question slots (by default 5 new topics, 2 from the last 7 days, 3 older covered topics).
 
 Pure Python and seeded by date, so it is deterministic and testable.
 """
@@ -80,7 +80,7 @@ def select_slots(conn: sqlite3.Connection, day: date, salt: int = 0) -> list[dic
     take("older", chosen)
 
     # --- new: uncovered topics, round-robin across tracks; also fills any review shortfall
-    n_new = 10 - len(picked)
+    n_new = config.SET_SIZE - len(picked)
     llm_have = sum(1 for _, t in picked if t["track"] == "llm_engineer")
     new_pool = {tr: [t for t in topics if t["times_asked"] == 0 and t["track"] == tr] for tr in TRACKS}
     for tr in TRACKS:
@@ -110,10 +110,10 @@ def select_slots(conn: sqlite3.Connection, day: date, salt: int = 0) -> list[dic
     take("new", new_chosen)
 
     # --- everything covered already: fill remaining slots from weakest covered topics
-    if len(picked) < 10:
+    if len(picked) < config.SET_SIZE:
         rest = [t for t in topics if t["id"] not in picked_ids and t["track"] != "system_design"]
         chosen = _weighted_sample(
-            rng, rest, [10 - (t["ewma_score"] or 0) + 0.5 for t in rest], 10 - len(picked)
+            rng, rest, [10 - (t["ewma_score"] or 0) + 0.5 for t in rest], config.SET_SIZE - len(picked)
         )
         take("older", chosen)
 
@@ -166,10 +166,7 @@ def _assign_types(rng, picked, day: date, conn) -> list[dict]:
     out = []
     for i, s in enumerate(slots):
         t = s["topic"]
-        if s["slot"] == "new":
-            difficulty = "hard" if i % 2 else "medium"
-        else:
-            difficulty = "medium" if (t["ewma_score"] or 0) < 5 else "hard"
+        difficulty = config.LEVELS[min(t["level"], len(config.LEVELS) - 1)]
         parent = None
         if s["slot"] != "new":
             parent = conn.execute(

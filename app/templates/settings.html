@@ -1,23 +1,39 @@
 {% extends "base.html" %}
 {% block body %}
-<header class="page-head"><h1>Settings</h1>{% if msg %}<p class="card notice">{{ msg }}</p>{% endif %}</header>
-<form class="card form" method="post" action="/settings">
-  <label>Gmail address (sender) <input name="email_from" value="{{ vals.email_from }}"></label>
-  <label>Send reminders to <input name="email_to" value="{{ vals.email_to }}" placeholder="same as sender"></label>
-  <p class="muted small">The Gmail App Password lives in the macOS Keychain. Set it with <code>make email</code>.</p>
-  <label>Generate questions at <input type="time" name="generate_time" value="{{ vals.generate_time }}"></label>
-  <label>First reminder if unsubmitted at <input type="time" name="reminder_time" value="{{ vals.reminder_time }}"></label>
-  <label>Then remind every (hours) <input type="number" min="0.5" max="12" step="0.5" name="reminder_interval_hours" value="{{ vals.reminder_interval_hours }}"></label>
-  <label>Last reminder at <input type="time" name="reminder_end_time" value="{{ vals.reminder_end_time }}"></label>
-  <label>Pass mark (score below = wrong) <input type="number" min="1" max="10" step="0.5" name="pass_score" value="{{ vals.pass_score }}"></label>
-  <label>Model: generate <input name="model_generate" value="{{ vals.model_generate }}"></label>
-  <label>Model: grade <input name="model_grade" value="{{ vals.model_grade }}"></label>
-  <label>Model: materials <input name="model_materials" value="{{ vals.model_materials }}"></label>
-  <button class="btn primary">Save</button>
+<header class="page-head"><h1>Settings</h1>
+  {% if msg %}<p class="notice {{ 'warn' if 'failed' in msg else '' }}" role="status">{{ msg }}</p>{% endif %}</header>
+<form class="sheet plain form" method="post" action="/settings">
+  <fieldset>
+    <legend>Email</legend>
+    <label>Send from (Gmail) <input type="email" name="email_from" value="{{ vals.email_from }}"></label>
+    <label>Send to <input type="email" name="email_to" value="{{ vals.email_to }}" placeholder="Same as the sender"></label>
+    <p class="muted small hint">The Gmail App Password is kept in the macOS Keychain. Set it with <code>make email</code>.</p>
+  </fieldset>
+  <fieldset>
+    <legend>Schedule</legend>
+    <label>Write questions at <input type="time" name="generate_time" value="{{ vals.generate_time }}"></label>
+    <label>First reminder at <input type="time" name="reminder_time" value="{{ vals.reminder_time }}"></label>
+    <label>Then remind every (hours) <input type="number" min="0.5" max="12" step="0.5" name="reminder_interval_hours" value="{{ vals.reminder_interval_hours }}"></label>
+    <label>Last reminder at <input type="time" name="reminder_end_time" value="{{ vals.reminder_end_time }}"></label>
+  </fieldset>
+  <fieldset>
+    <legend>Grading</legend>
+    <label>Pass mark (a lower score counts as wrong) <input type="number" min="1" max="10" step="0.5" name="pass_score" value="{{ vals.pass_score }}"></label>
+    <label>Passes in a row to level up a topic <input type="number" min="1" max="5" step="1" name="level_up_streak" value="{{ vals.level_up_streak }}"></label>
+  </fieldset>
+  <fieldset>
+    <legend>Claude models</legend>
+    <label>Writing questions <input name="model_generate" value="{{ vals.model_generate }}"></label>
+    <label>Grading <input name="model_grade" value="{{ vals.model_grade }}"></label>
+    <label>Finding reading <input name="model_materials" value="{{ vals.model_materials }}"></label>
+  </fieldset>
+  <button class="btn primary">Save settings</button>
 </form>
-<div class="card row">
-  <form method="post" action="/settings/test-email"><button class="btn">Send test email</button></form>
-  <form method="post" action="/settings/regenerate" onsubmit="return confirm('Discard today\'s unsubmitted questions and drafts and generate a new set?')">
-    <button class="btn">Regenerate today's set</button></form>
-</div>
+<section class="sheet plain">
+  <div class="row">
+    <form method="post" action="/settings/test-email"><button class="btn">Send a test email</button></form>
+    <form method="post" action="/settings/regenerate" onsubmit="return confirm('Throw away today\'s unsubmitted questions and drafts, and write a new set?')">
+      <button class="btn">Write a new set for today</button></form>
+  </div>
+</section>
 {% endblock %}

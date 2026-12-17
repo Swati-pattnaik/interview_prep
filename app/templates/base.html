@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Interview Prep{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Recursive:slnt,wght,CASL,MONO@-15..0,300..1000,0..1,0..1&display=swap">
 <link rel="stylesheet" href="/static/app.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
@@ -12,12 +15,13 @@
 {% block head %}{% endblock %}
 </head>
 <body>
-<nav class="top">
+{% set path = request.url.path %}
+<nav class="top" aria-label="Main">
   <a class="brand" href="/">Interview Prep</a>
-  <a href="/">Today</a>
-  <a href="/history">History</a>
-  <a href="/topics">Topics</a>
-  <a href="/settings">Settings</a>
+  <a href="/" {% if path == '/' or path.startswith('/report') or path.startswith('/q/') %}aria-current="page"{% endif %}>Today</a>
+  <a href="/history" {% if path.startswith('/history') %}aria-current="page"{% endif %}>History</a>
+  <a href="/topics" {% if path.startswith('/topics') %}aria-current="page"{% endif %}>Topics</a>
+  <a href="/settings" {% if path.startswith('/settings') %}aria-current="page"{% endif %}>Settings</a>
 </nav>
 <main>{% block body %}{% endblock %}</main>
 {% block scripts %}{% endblock %}

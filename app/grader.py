@@ -3,19 +3,49 @@ import json
 import logging
 from datetime import date, datetime
 
-from . import claude_client, db, schemas
+from . import claude_client, config, db, schemas
 from .store import unz, z
 
 log = logging.getLogger("prep.grade")
 EWMA_ALPHA = 0.4
 
 
-def _update_topic_score(conn, topic_id: int, score: float) -> None:
-    row = conn.execute("SELECT ewma_score FROM topics WHERE id=?", (topic_id,)).fetchone()
+def _rules() -> tuple[float, int]:
+    """(pass_score, passes in a row needed to level up), read once per grading run."""
+    return float(db.get_setting("pass_score")), max(1, int(float(db.get_setting("level_up_streak"))))
+
+
+def _update_topic_score(conn, topic_id: int, score: float, rules: tuple[float, int]) -> tuple[str, str, int]:
+    """Update the topic's score average and difficulty level. Returns (level_before, level_after, streak_after).
+
+    A pass extends the streak; `streak_needed` passes in a row move the topic up a level.
+    A fail (including blank or expired, which score 0) drops it a level and resets the streak.
+    """
+    pass_score, streak_needed = rules
+    row = conn.execute("SELECT ewma_score, level, streak FROM topics WHERE id=?", (topic_id,)).fetchone()
     prev = row["ewma_score"]
     ewma = score if prev is None else (1 - EWMA_ALPHA) * prev + EWMA_ALPHA * score
+    top = len(config.LEVELS) - 1
+    before = min(row["level"], top)
+    level, streak = before, row["streak"]
+    if score >= pass_score:
+        streak += 1
+        if streak >= streak_needed and level < top:
+            level, streak = level + 1, 0
+    else:
+        level, streak = max(level - 1, 0), 0
     conn.execute(
-        "UPDATE topics SET ewma_score=?, last_score=? WHERE id=?", (round(ewma, 2), score, topic_id)
+        "UPDATE topics SET ewma_score=?, last_score=?, level=?, streak=? WHERE id=?",
+        (round(ewma, 2), score, level, streak, topic_id),
+    )
+    return config.LEVELS[before], config.LEVELS[level], streak
+
+
+def _save_grade(conn, qid: int, score: float, feedback: str, change: tuple[str, str, int]) -> None:
+    conn.execute(
+        """INSERT OR REPLACE INTO grades(question_id, score, feedback_z, level_before, level_after, streak_after)
+           VALUES (?,?,?,?,?,?)""",
+        (qid, score, z(feedback), *change),
     )
 
 
@@ -48,7 +78,7 @@ def grade_day(day: date) -> None:
         items = [
             {
                 "position": r["position"], "topic_id": r["topic_id"], "topic": r["topic"],
-                "qtype": r["qtype"], "prompt": unz(r["prompt_z"]), "rubric": unz(r["rubric_z"]),
+                "qtype": r["qtype"], "difficulty": r["difficulty"], "prompt": unz(r["prompt_z"]), "rubric": unz(r["rubric_z"]),
                 "model_answer": unz(r["model_answer_z"]), "answer": ans,
             }
             for r, ans in answered
@@ -66,6 +96,7 @@ def grade_day(day: date) -> None:
         if missing:
             raise claude_client.ClaudeError(f"grading missing positions {missing}")
 
+    rules = _rules()
     with db.tx() as conn:
         for r, _ in answered:
             g = results[r["position"]]
@@ -73,17 +104,10 @@ def grade_day(day: date) -> None:
             fb = g["feedback"]
             if g.get("missed_concepts"):
                 fb += "\n\n**Missed concepts:** " + ", ".join(g["missed_concepts"])
-            conn.execute(
-                "INSERT OR REPLACE INTO grades(question_id, score, feedback_z) VALUES (?,?,?)",
-                (r["id"], score, z(fb)),
-            )
-            _update_topic_score(conn, r["topic_id"], score)
+            _save_grade(conn, r["id"], score, fb, _update_topic_score(conn, r["topic_id"], score, rules))
         for r, _ in blank:
-            conn.execute(
-                "INSERT OR REPLACE INTO grades(question_id, score, feedback_z) VALUES (?,?,?)",
-                (r["id"], 0.0, z("Left blank: counted as 0. Read the model answer.")),
-            )
-            _update_topic_score(conn, r["topic_id"], 0.0)
+            _save_grade(conn, r["id"], 0.0, "Left blank: counted as 0. Read the model answer.",
+                        _update_topic_score(conn, r["topic_id"], 0.0, rules))
         for tid, summary in topic_updates.items():
             conn.execute("UPDATE topics SET miss_summary=? WHERE id=?", (summary, tid))
         conn.execute(
@@ -96,6 +120,7 @@ def grade_day(day: date) -> None:
 def expire_day(day: date) -> None:
     """An open set from a past day that was never submitted: mark all skipped, score 0."""
     iso = day.isoformat()
+    rules = _rules()
     with db.tx() as conn:
         ds = conn.execute("SELECT status FROM daily_sets WHERE date=?", (iso,)).fetchone()
         if ds is None or ds["status"] != "open":
@@ -107,10 +132,7 @@ def expire_day(day: date) -> None:
                    ON CONFLICT(question_id) DO UPDATE SET skipped=1""",
                 (r["id"],),
             )
-            conn.execute(
-                "INSERT OR REPLACE INTO grades(question_id, score, feedback_z) VALUES (?,?,?)",
-                (r["id"], 0.0, z("Skipped (day expired). This topic will come back in review.")),
-            )
-            _update_topic_score(conn, r["topic_id"], 0.0)
+            _save_grade(conn, r["id"], 0.0, "Skipped (day expired). This topic will come back in review.",
+                        _update_topic_score(conn, r["topic_id"], 0.0, rules))
         conn.execute("UPDATE daily_sets SET status='expired' WHERE date=?", (iso,))
     log.info("expired %s", iso)

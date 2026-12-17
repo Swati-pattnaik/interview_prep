@@ -1,4 +1,4 @@
-"""Idempotent state machine run every 5 minutes (and on startup / wake).
+"""Idempotent state machine run every config.TICK_SECONDS (60s), including right after startup.
 
 Checks state instead of relying on exact cron times, so a sleeping Mac or a restart
 just catches up on the next tick. Every step sets a flag, so repeats are no-ops.

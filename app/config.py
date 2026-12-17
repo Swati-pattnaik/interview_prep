@@ -32,10 +32,15 @@ DEFAULTS = {
     "model_grade": "opus",
     "model_materials": "opus",
     "pass_score": "7",
+    "level_up_streak": "2",     # passes in a row to move a topic up a level
 }
+
+# Per-topic difficulty; topics.level is an index into this list.
+LEVELS = ["easy", "medium", "hard", "expert"]
 
 # Daily mix
 N_NEW, N_RECENT, N_OLDER = 5, 2, 3
+SET_SIZE = N_NEW + N_RECENT + N_OLDER
 RECENT_DAYS = 7
 
 # SMTP (overridable for local debugging with aiosmtpd)

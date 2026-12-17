@@ -16,6 +16,8 @@ CREATE TABLE IF NOT EXISTS topics (
     last_seen TEXT,                -- ISO date
     last_score REAL,
     miss_summary TEXT,             -- <=300 chars: what the user keeps getting wrong
+    level INTEGER NOT NULL DEFAULT 0,   -- index into config.LEVELS
+    streak INTEGER NOT NULL DEFAULT 0,  -- passes in a row at the current level
     UNIQUE(track, name)
 );
 CREATE TABLE IF NOT EXISTS daily_sets (
@@ -56,7 +58,10 @@ CREATE TABLE IF NOT EXISTS answers (
 CREATE TABLE IF NOT EXISTS grades (
     question_id INTEGER PRIMARY KEY REFERENCES questions(id),
     score REAL NOT NULL,
-    feedback_z BLOB
+    feedback_z BLOB,
+    level_before TEXT,             -- topic level before this grade was applied
+    level_after TEXT,
+    streak_after INTEGER
 );
 CREATE TABLE IF NOT EXISTS materials (
     id INTEGER PRIMARY KEY,
@@ -100,9 +105,16 @@ def init_db() -> None:
 
 
 def migrate(conn: sqlite3.Connection) -> None:
-    cols = {r["name"] for r in conn.execute("PRAGMA table_info(daily_sets)")}
-    if "last_reminder_at" not in cols:
-        conn.execute("ALTER TABLE daily_sets ADD COLUMN last_reminder_at TEXT")
+    added = {
+        "daily_sets": [("last_reminder_at", "TEXT")],
+        "topics": [("level", "INTEGER NOT NULL DEFAULT 0"), ("streak", "INTEGER NOT NULL DEFAULT 0")],
+        "grades": [("level_before", "TEXT"), ("level_after", "TEXT"), ("streak_after", "INTEGER")],
+    }
+    for table, columns in added.items():
+        cols = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
+        for name, decl in columns:
+            if name not in cols:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {decl}")
 
 
 def seed_topics(conn: sqlite3.Connection) -> None:

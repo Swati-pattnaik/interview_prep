@@ -8,6 +8,8 @@ A local web app at **http://127.0.0.1:8765** that runs in the background (launch
 - **Next day**: an unsubmitted set expires, its questions count as 0, and those topics come back in review.
 - If the Mac is asleep when something is due, the app catches up when it wakes. It sends only the latest missed reminder, not a burst, and nothing after 20:30. It checks state every minute.
 
+- **Difficulty** is per topic: easy → medium → hard → expert. Every topic starts easy, goes up a level after 2 passing answers in a row (changeable in Settings), and drops a level after a wrong or skipped answer.
+
 Tracks: ML Research Engineer, Data Scientist, LLM/AI Engineer, ML System Design (one design question every other day). At least 2 coding and 2 LLM questions a day.
 Edit topics in `data/taxonomy.yaml`; new topics are picked up on restart.
 
@@ -52,7 +54,11 @@ Claude never sees raw history. Each topic keeps a bounded summary (score average
 ## Dev
 ```sh
 make test                                  # uses fake Claude, no network
-FAKE_CLAUDE=1 make run                     # UI without calling Claude
-.venv/bin/python -m app.cli tick --now 2026-12-17T12:05   # simulate a time
-.venv/bin/python -m app.cli regenerate     # new set for today (if unsubmitted)
+```
+For manual testing, use a throwaway database. Without `PREP_DATA_DIR`, these commands run against your real `data/prep.db`, where they can expire today's set and send real emails (`FAKE_CLAUDE=1` alone doesn't prevent that).
+```sh
+export PREP_DATA_DIR=$(mktemp -d) FAKE_CLAUDE=1 PREP_PORT=8766   # applies to this terminal
+.venv/bin/python -m uvicorn app.main:app --port 8766 --reload    # UI at http://127.0.0.1:8766
+.venv/bin/python -m app.cli tick --now 2026-12-17T12:05          # simulate a time
+.venv/bin/python -m app.cli regenerate                           # new set for today (if unsubmitted)
 ```

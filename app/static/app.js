@@ -9,8 +9,8 @@
         const r = await fetch("/api/draft", {method: "POST", headers: {"Content-Type": "application/json"},
           body: JSON.stringify({question_id: Number(qid), text})});
         const j = await r.json();
-        if (el) el.textContent = r.ok ? "Draft saved " + j.saved_at : "Not saved";
-      } catch (e) { if (el) el.textContent = "Offline: draft not saved"; }
+        if (el) el.textContent = r.ok ? "Draft saved at " + j.saved_at : "Draft not saved. The set may already be submitted.";
+      } catch (e) { if (el) el.textContent = "Draft not saved: the app isn't reachable. Keep this tab open and it will retry when you type."; }
       progress();
     }, 800);
   }
@@ -18,12 +18,16 @@
   function progress() {
     const p = document.getElementById("progress");
     if (!p) return;
+    const areas = document.querySelectorAll("textarea[data-qid]");
     let n = 0;
-    document.querySelectorAll("textarea[data-qid]").forEach(t => {
+    areas.forEach(t => {
       const v = editors[t.dataset.qid] ? editors[t.dataset.qid].getValue() : t.value;
-      if (v.trim()) n++;
+      const done = v.trim() !== "";
+      if (done) n++;
+      const tick = document.querySelector('.ticks a[data-qid="' + t.dataset.qid + '"]');
+      if (tick) tick.classList.toggle("done", done);
     });
-    p.textContent = n + "/10 answered";
+    p.textContent = n + " of " + areas.length + " answered";
   }
   document.querySelectorAll("textarea[data-qid]").forEach(t => {
     const qid = t.dataset.qid;
@@ -43,11 +47,11 @@
   // Waiting for generation
   if (document.getElementById("empty") && location.search.includes("generating")) {
     const s = document.getElementById("gen-status");
-    s.textContent = "Generating with Claude… this can take a few minutes.";
+    s.textContent = "Claude is writing your questions. This can take a few minutes.";
     setInterval(async () => {
       const j = await (await fetch("/api/status")).json();
       if (j.status) location.href = "/";
-      else if (j.error) s.textContent = "Generation failed: " + j.error;
+      else if (j.error) s.textContent = "Writing the questions failed: " + j.error;
     }, 5000);
   }
   // Waiting for grading

@@ -1,4 +1,8 @@
-<span class="badge track-{{ q.track }}">{{ TRACK_LABEL[q.track] }}</span>
-<span class="badge type">{{ q.qtype }}</span>
-<span class="badge">{{ q.difficulty }}</span>
-{% if q.slot != 'new' %}<span class="badge review">review · {{ q.slot }}</span>{% endif %}
+{% set lv = {'easy': 0, 'medium': 1, 'hard': 2, 'expert': 3} %}
+<p class="meta">
+  <span class="track track-{{ q.track }}">{{ TRACK_LABEL[q.track] }}</span>
+  <span>{{ q.topic }}</span>
+  <span>{{ QTYPE_LABEL.get(q.qtype, q.qtype) }}</span>
+  <span class="gauge" data-l="{{ lv.get(q.difficulty, 1) }}" title="Difficulty: {{ q.difficulty }} (easy, medium, hard, expert)"><i aria-hidden="true"><b></b><b></b><b></b><b></b></i>{{ q.difficulty|capitalize }}</span>
+  {% if q.slot == 'recent' %}<span class="review">Review: asked this week</span>{% elif q.slot == 'older' %}<span class="review">Review: asked a while ago</span>{% endif %}
+</p>

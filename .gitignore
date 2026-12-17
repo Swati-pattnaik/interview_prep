@@ -226,3 +226,5 @@ __marimo__/
 .DS_Store
 data/prep.db*
 data/claude_cwd/
+
+CLAUDE.md

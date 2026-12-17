@@ -1,53 +1,64 @@
 {% extends "base.html" %}
 {% block body %}
 <header class="page-head">
-  <h1>Report card · {{ iso }}</h1>
+  <h1>Report card, {{ day_label }}</h1>
   {% if ds.status in ('submitted', 'graded') %}
-    <div class="card notice" id="pending" data-iso="{{ iso }}" data-status="{{ ds.status }}" data-err="{{ 1 if ds.last_error else '' }}">
-      {% if ds.status == 'submitted' %}Claude is grading your answers…{% else %}Graded. Finding reading material for missed questions…{% endif %}
-      This takes a few minutes; the page refreshes itself.
-      {% if ds.last_error %}<p class="error">Last attempt failed: {{ ds.last_error }}</p>
-      <form method="post" action="/retry/{{ iso }}"><button class="btn">Retry now</button></form>{% endif %}
+    <div class="notice" id="pending" data-iso="{{ iso }}" data-status="{{ ds.status }}" data-err="{{ 1 if ds.last_error else '' }}" role="status">
+      {% if ds.status == 'submitted' %}Claude is grading your answers.{% else %}Graded. Now finding reading for the questions you missed.{% endif %}
+      This takes a few minutes, and the page updates by itself.
+      {% if ds.last_error %}<p class="error">The last attempt failed: {{ ds.last_error }}</p>
+      <form method="post" action="/retry/{{ iso }}"><button class="btn">Retry grading</button></form>{% endif %}
     </div>
   {% elif ds.status == 'expired' %}
-    <p class="notice card">This day expired without being submitted. Every question counted as 0, so these topics will come back.</p>
+    <p class="notice warn">This day ended without a submission, so every question scored 0. These topics will come back for review.</p>
   {% endif %}
   {% if avg is not none %}
-    <div class="scoreline"><span class="big">{{ '%.1f' % avg }}</span><span class="muted">/10 average ·
-    {{ qs | selectattr('score', 'lt', pass_score) | list | length }} below {{ pass_score | int }}</span></div>
+    {% set wrong = qs | selectattr('score', 'lt', pass_score) | list | length %}
+    <div class="total">
+      <div class="ring hand" aria-label="Average {{ '%.1f' % avg }} out of 10">{{ '%.1f' % avg }}<small>out of 10</small></div>
+      <p>{% if wrong %}{{ wrong }} of {{ qs|length }} below the pass mark of {{ '%g' % pass_score }}. Each one has reading attached.{% else %}Every answer passed the mark of {{ '%g' % pass_score }}.{% endif %}</p>
+    </div>
   {% endif %}
 </header>
 
+<div class="sheet">
 {% for q in qs %}
-<section class="card q {% if q.score is not none %}{{ 'pass' if q.score >= pass_score else 'fail' }}{% endif %}">
-  <div class="q-head">
-    <span class="num">{{ q.position }}</span>
-    <div class="grow">
-      <h2>{{ q.title }}</h2>
-      <div class="meta">{% include "_badges.html" %} <span class="muted">{{ q.topic }}</span></div>
-    </div>
-    {% if q.score is not none %}<span class="score">{{ '%g' % q.score }}</span>{% endif %}
+<section class="q {% if q.score is not none %}{{ 'pass' if q.score >= pass_score else 'fail' }}{% endif %}" id="q{{ q.position }}">
+  <span class="num">{{ q.position }}</span>
+  <div class="body">
+    <h2>{{ q.title }}</h2>
+    {% include "_badges.html" %}
+    <details><summary>Question</summary><div class="md">{{ q.prompt | md }}</div></details>
+    <h3>Your answer</h3>
+    {% if q.answer %}<pre class="answer">{{ q.answer }}</pre>{% else %}<p class="muted">Left blank.</p>{% endif %}
+    {% if q.feedback %}<h3>Feedback</h3><div class="md">{{ q.feedback | md }}</div>{% endif %}
+    {% if ds.status in ('graded','done','expired') %}
+    <details><summary>Model answer</summary><div class="md">{{ q.model_answer | md }}</div></details>
+    <details><summary>Rubric</summary><div class="md">{{ q.rubric | md }}</div></details>
+    {% endif %}
+    {% if q.materials %}
+      <div class="materials">
+        <h3>Read this</h3>
+        {% for m in q.materials if m.note %}<div class="md">{{ m.note | md }}</div>{% endfor %}
+        <ul>
+        {% for m in q.materials if m.url and m.verified %}<li><a href="{{ m.url }}" target="_blank" rel="noopener">{{ m.title }}</a></li>{% endfor %}
+        </ul>
+        {% set unverified = q.materials | selectattr('url') | rejectattr('verified') | list %}
+        {% if unverified %}<p class="muted small">{{ unverified | length }} more link(s) left out because they didn't load.</p>{% endif %}
+      </div>
+    {% endif %}
   </div>
-  <details><summary>Question</summary><div class="md">{{ q.prompt | md }}</div></details>
-  <h3>Your answer</h3>
-  {% if q.answer %}<pre class="answer">{{ q.answer }}</pre>{% else %}<p class="muted">(blank)</p>{% endif %}
-  {% if q.feedback %}<h3>Feedback</h3><div class="md">{{ q.feedback | md }}</div>{% endif %}
-  {% if ds.status in ('graded','done','expired') %}
-  <details><summary>Model answer</summary><div class="md">{{ q.model_answer | md }}</div></details>
-  <details><summary>Rubric</summary><div class="md">{{ q.rubric | md }}</div></details>
-  {% endif %}
-  {% if q.materials %}
-    <div class="materials">
-      <h3>Read this</h3>
-      {% for m in q.materials if m.note %}<div class="md note">{{ m.note | md }}</div>{% endfor %}
-      <ul>
-      {% for m in q.materials if m.url and m.verified %}<li><a href="{{ m.url }}" target="_blank" rel="noopener">{{ m.title }}</a></li>{% endfor %}
-      </ul>
-      {% set unverified = q.materials | selectattr('url') | rejectattr('verified') | list %}
-      {% if unverified %}<p class="muted small">Not shown: {{ unverified | length }} link(s) that failed to load.</p>{% endif %}
-    </div>
-  {% endif %}
+  <div class="mark">
+    {% if q.score is not none %}<span class="score hand" aria-label="Score {{ '%g' % q.score }} out of 10">{{ '%g' % q.score }}<small>/10</small></span>{% endif %}
+    {% if q.level_after and q.level_before != q.level_after %}
+      {% set up = levels.index(q.level_after) > levels.index(q.level_before) %}
+      <span class="lvl hand {{ 'up' if up else 'down' }}">{{ '↑' if up else '↓' }} {{ q.level_before }} → {{ q.level_after }}</span>
+    {% elif q.streak_after %}
+      <span class="lvl hand muted" title="Passes in a row needed to move this topic up a level">streak {{ q.streak_after }}/{{ level_up_streak }}</span>
+    {% endif %}
+  </div>
 </section>
 {% endfor %}
+</div>
 {% endblock %}
 {% block scripts %}<script src="/static/app.js"></script>{% endblock %}

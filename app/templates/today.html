@@ -7,36 +7,40 @@
 {% endblock %}
 {% block body %}
 <header class="page-head">
-  <h1>Today · {{ iso }}</h1>
-  {% if ds %}<p class="muted">Answer all 10, then submit for grading. Drafts autosave. Reminders every {{ reminder_interval }}h from {{ reminder_time }} to {{ reminder_end }} until you submit.</p>{% endif %}
+  <h1>{{ day_label }}</h1>
+  {% if ds %}<p class="muted">Answer all {{ qs|length }}, then submit for grading. Drafts save as you type. Until you submit, reminders come every {{ reminder_interval }}h from {{ reminder_time }} to {{ reminder_end }}.</p>{% endif %}
 </header>
 
 {% if not ds %}
-  <section class="card empty" id="empty">
-    <p>Today's questions are generated at <b>{{ generate_time }}</b>.</p>
-    <form method="post" action="/generate-now"><button class="btn">Generate now</button></form>
-    <p class="muted" id="gen-status"></p>
+  <section class="sheet plain empty" id="empty">
+    <p>Today's questions are written at <b>{{ generate_time }}</b>. You can start now instead.</p>
+    <form method="post" action="/generate-now"><button class="btn primary">Generate now</button></form>
+    <p class="muted" id="gen-status" role="status"></p>
   </section>
 {% else %}
 <form method="post" action="/submit/{{ iso }}" id="answers">
+  <div class="sheet">
   {% for q in qs %}
-  <section class="card q" id="q{{ q.position }}">
-    <div class="q-head">
-      <span class="num">{{ q.position }}</span>
-      <div>
-        <h2>{{ q.title }}</h2>
-        <div class="meta">{% include "_badges.html" %} <span class="muted">{{ q.topic }}</span></div>
-      </div>
+  <section class="q" id="q{{ q.position }}">
+    <span class="num">{{ q.position }}</span>
+    <div class="body">
+      <h2>{{ q.title }}</h2>
+      {% include "_badges.html" %}
+      <div class="prompt md">{{ q.prompt | md }}</div>
+      <textarea name="answer_{{ q.id }}" data-qid="{{ q.id }}" data-code="{{ 1 if q.qtype == 'coding' else 0 }}"
+        aria-label="Your answer to question {{ q.position }}"
+        rows="{{ 14 if q.qtype in ('coding','design') else 8 }}"
+        placeholder="{{ 'Write your code here' if q.qtype == 'coding' else 'Write your answer' }}">{{ q.draft }}</textarea>
+      <div class="saved" id="saved-{{ q.id }}" role="status"></div>
     </div>
-    <div class="prompt md">{{ q.prompt | md }}</div>
-    <textarea name="answer_{{ q.id }}" data-qid="{{ q.id }}" data-code="{{ 1 if q.qtype == 'coding' else 0 }}"
-      rows="{{ 14 if q.qtype in ('coding','design') else 8 }}"
-      placeholder="{{ 'Write your code here…' if q.qtype == 'coding' else 'Your answer…' }}">{{ q.draft }}</textarea>
-    <div class="saved muted" id="saved-{{ q.id }}"></div>
   </section>
   {% endfor %}
+  </div>
   <div class="submit-bar">
-    <span class="muted" id="progress"></span>
+    <div class="ticks">
+      {% for q in qs %}<a href="#q{{ q.position }}" data-qid="{{ q.id }}" title="Go to question {{ q.position }}">{{ q.position }}</a>{% endfor %}
+      <span id="progress" role="status"></span>
+    </div>
     <button class="btn primary" type="submit"
       onclick="return confirm('Submit all answers for grading? Blank answers count as 0.')">Submit all for grading</button>
   </div>

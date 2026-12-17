@@ -50,11 +50,18 @@ def render_md(text: str | None) -> Markup:
 
 templates.env.filters["md"] = render_md
 
+
+def day_label(iso: str) -> str:
+    """'2026-12-16' -> 'Wednesday 16 December' (the year only when it isn't this year)."""
+    d = date.fromisoformat(iso)
+    return f"{d:%A} {d.day} {d:%B}" + ("" if d.year == date.today().year else f" {d.year}")
+
 TRACK_LABEL = {
     "research_engineer": "Research Eng", "data_science": "Data Science",
     "llm_engineer": "LLM / AI Eng", "system_design": "System Design",
 }
 templates.env.globals["TRACK_LABEL"] = TRACK_LABEL
+templates.env.globals["QTYPE_LABEL"] = {"concept": "Concept", "coding": "Coding", "design": "System design", "llm": "LLM practice"}
 
 
 def _run_bg(fn, *args):
@@ -65,7 +72,8 @@ def _load_day(iso: str) -> tuple[dict | None, list[dict]]:
     with db.tx() as conn:
         ds = conn.execute("SELECT * FROM daily_sets WHERE date=?", (iso,)).fetchone()
         rows = conn.execute(
-            """SELECT q.*, t.name topic, t.track, a.draft_z, a.answer_z, a.skipped, g.score, g.feedback_z
+            """SELECT q.*, t.name topic, t.track, a.draft_z, a.answer_z, a.skipped, g.score, g.feedback_z,
+                      g.level_before, g.level_after, g.streak_after
                FROM questions q JOIN topics t ON t.id=q.topic_id
                LEFT JOIN answers a ON a.question_id=q.id LEFT JOIN grades g ON g.question_id=q.id
                WHERE q.date=? ORDER BY q.position""", (iso,)).fetchall()
@@ -84,6 +92,7 @@ def _load_day(iso: str) -> tuple[dict | None, list[dict]]:
             "prompt": unz(r["prompt_z"]), "rubric": unz(r["rubric_z"]), "model_answer": unz(r["model_answer_z"]),
             "draft": unz(r["draft_z"]) or "", "answer": unz(r["answer_z"]), "skipped": r["skipped"],
             "score": r["score"], "feedback": unz(r["feedback_z"]), "materials": by_q.get(r["id"], []),
+            "level_before": r["level_before"], "level_after": r["level_after"], "streak_after": r["streak_after"],
         })
     return (dict(ds) if ds else None), qs
 
@@ -95,7 +104,7 @@ def today(request: Request):
     if ds and ds["status"] != "open":
         return RedirectResponse(f"/report/{iso}", status_code=303)
     return templates.TemplateResponse(request, "today.html", {
-        "ds": ds, "qs": qs, "iso": iso, "generate_time": db.get_setting("generate_time"),
+        "ds": ds, "qs": qs, "iso": iso, "day_label": day_label(iso), "generate_time": db.get_setting("generate_time"),
         "reminder_time": db.get_setting("reminder_time"),
         "reminder_interval": db.get_setting("reminder_interval_hours"),
         "reminder_end": db.get_setting("reminder_end_time"),
@@ -168,8 +177,9 @@ def report(iso: str, request: Request):
         return RedirectResponse("/", status_code=303)
     scores = [q["score"] for q in qs if q["score"] is not None]
     return templates.TemplateResponse(request, "report.html", {
-        "ds": ds, "qs": qs, "iso": iso, "pass_score": float(db.get_setting("pass_score")),
+        "ds": ds, "qs": qs, "iso": iso, "day_label": day_label(iso), "pass_score": float(db.get_setting("pass_score")),
         "avg": (sum(scores) / len(scores)) if scores else None,
+        "levels": config.LEVELS, "level_up_streak": db.get_setting("level_up_streak"),
     })
 
 
@@ -221,7 +231,7 @@ def topics(request: Request):
 
 
 SETTING_KEYS = ["email_from", "email_to", "generate_time", "reminder_time", "reminder_interval_hours",
-                "reminder_end_time", "pass_score",
+                "reminder_end_time", "pass_score", "level_up_streak",
                 "model_generate", "model_grade", "model_materials"]
 
 

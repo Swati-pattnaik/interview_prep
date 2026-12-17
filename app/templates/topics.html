@@ -1,18 +1,26 @@
 {% extends "base.html" %}
 {% block body %}
-<header class="page-head"><h1>Topic strength</h1>
-<p class="muted">{{ covered }} of {{ total }} topics covered. Colour = weighted recent score (red weak → green strong). Weak and stale topics are chosen for review more often.</p></header>
+{% set levels = ['easy', 'medium', 'hard', 'expert'] %}
+<header class="page-head">
+  <h1>Topics</h1>
+  <p class="muted">{{ covered }} of {{ total }} topics asked so far. The bar on each topic shows your recent score, and weak or long-unseen topics come back for review more often.</p>
+  <div class="legend"><span class="l0">Weak (below 4)</span><span class="l2">Middling</span><span class="l4">Strong (8.5 and up)</span></div>
+</header>
 {% for track, rows in by_track.items() %}
-<section class="card">
-  <h3>{{ TRACK_LABEL[track] }}</h3>
+<section class="sheet plain">
+  <div class="track-head"><h2><span class="track track-{{ track }}"></span>{{ TRACK_LABEL[track] }}</h2>
+    <span class="muted small">{{ rows | selectattr('times_asked') | list | length }} of {{ rows|length }} asked</span></div>
   <div class="grid">
   {% for t in rows %}
     {% set s = t.ewma_score %}
     <div class="cell {% if s is none %}unseen{% elif s < 4 %}s0{% elif s < 6 %}s1{% elif s < 7 %}s2{% elif s < 8.5 %}s3{% else %}s4{% endif %}"
       title="{{ t.miss_summary or '' }}">
       <div class="name">{{ t.name }}</div>
-      <div class="small">{% if s is none %}not asked yet{% else %}{{ '%.1f' % s }} · ×{{ t.times_asked }} · {{ t.last_seen }}{% endif %}</div>
-      {% if t.miss_summary and t.miss_summary != 'solid' %}<div class="small miss">{{ t.miss_summary }}</div>{% endif %}
+      <div class="small">
+        {% if s is none %}<span>Not asked yet</span>{% else %}<span>{{ '%.1f' % s }} avg, asked {{ t.times_asked }}×</span>{% endif %}
+        <span class="gauge" data-l="{{ t.level }}" title="Next question: {{ levels[t.level] }}"><i aria-hidden="true"><b></b><b></b><b></b><b></b></i>{{ levels[t.level]|capitalize }}</span>
+      </div>
+      {% if t.miss_summary and t.miss_summary != 'solid' %}<div class="miss">{{ t.miss_summary }}</div>{% endif %}
     </div>
   {% endfor %}
   </div>

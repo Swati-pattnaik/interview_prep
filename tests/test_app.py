@@ -191,3 +191,99 @@ def test_web_flow():
         assert r.status_code == 303
         for path in ("/history", "/topics", "/settings", f"/q/{qids[0]}", f"/report/{date.today().isoformat()}"):
             assert c.get(path).status_code == 200, path
+        # 3-word answers fail and every topic is already easy, so fake one level-up to check how it renders.
+        # Grading runs in a background thread: wait for it before editing its rows.
+        import time
+        for _ in range(100):
+            if c.get(f"/api/day/{date.today().isoformat()}/status").json()["status"] == "done":
+                break
+            time.sleep(0.05)
+        with db.tx() as conn:
+            conn.execute("UPDATE grades SET level_before='easy', level_after='medium' WHERE question_id=?", (qids[0],))
+        assert "easy → medium" in c.get(f"/report/{date.today().isoformat()}").text
+        assert "Passes in a row" in c.get("/settings").text
+
+
+# --- difficulty levels -------------------------------------------------------
+
+def topic_state(tid):
+    with db.tx() as conn:
+        r = conn.execute("SELECT level, streak FROM topics WHERE id=?", (tid,)).fetchone()
+    return r["level"], r["streak"]
+
+
+def apply(tid, *scores):
+    """Run scores through the level rule for one topic; return the last (before, after, streak)."""
+    out = None
+    with db.tx() as conn:
+        for s in scores:
+            out = grader._update_topic_score(conn, tid, s, grader._rules())
+    return out
+
+
+def test_new_topics_start_easy():
+    with db.tx() as conn:
+        slots = selector.select_slots(conn, D0)
+    assert all(s["difficulty"] == "easy" for s in slots)
+
+
+def test_streak_levels_up_and_fail_levels_down():
+    assert apply(1, 8) == ("easy", "easy", 1)
+    assert apply(1, 9) == ("easy", "medium", 0)
+    assert topic_state(1) == (1, 0)
+    apply(1, 8)
+    assert apply(1, 3) == ("medium", "easy", 0)
+    assert topic_state(1) == (0, 0)
+
+
+def test_level_bounds():
+    assert apply(1, 0) == ("easy", "easy", 0)
+    apply(1, *[10] * 20)
+    assert topic_state(1)[0] == 3
+    assert apply(1, 10)[:2] == ("expert", "expert")
+
+
+def test_streak_setting():
+    db.set_setting("level_up_streak", "1")
+    assert apply(1, 7) == ("easy", "medium", 0)
+    db.set_setting("level_up_streak", "3")
+    apply(1, 7, 7)
+    assert apply(1, 7) == ("medium", "hard", 0)
+
+
+def test_blank_and_expired_drop_level():
+    iso = D0.isoformat()
+    generator.generate_day(D0)
+    tids = [r["topic_id"] for r in slots_of(iso)]
+    with db.tx() as conn:
+        conn.execute(f"UPDATE topics SET level=2, streak=1 WHERE id IN ({','.join('?' * len(tids))})", tids)
+    answer_all(iso, lambda p: "")
+    grader.grade_day(D0)
+    assert all(topic_state(t) == (1, 0) for t in tids)
+
+    d1 = D0 + timedelta(days=1)
+    generator.generate_day(d1)
+    tids1 = [r["topic_id"] for r in slots_of(d1.isoformat())]
+    with db.tx() as conn:
+        conn.execute(f"UPDATE topics SET level=1 WHERE id IN ({','.join('?' * len(tids1))})", tids1)
+    grader.expire_day(d1)
+    assert all(topic_state(t)[0] == 0 for t in tids1)
+    with db.tx() as conn:
+        changes = {(r[0], r[1]) for r in conn.execute(
+            "SELECT g.level_before, g.level_after FROM grades g JOIN questions q ON q.id=g.question_id WHERE q.date=?",
+            (d1.isoformat(),))}
+    assert changes == {("medium", "easy")}
+
+
+def test_review_slots_use_earned_level():
+    db.set_setting("level_up_streak", "1")
+    iso = D0.isoformat()
+    generator.generate_day(D0)
+    answer_all(iso, lambda p: "w " * 9)  # all pass
+    scheduler.process_pipeline(iso)
+    passed = {r["topic_id"] for r in slots_of(iso)}
+    with db.tx() as conn:
+        slots = selector.select_slots(conn, D0 + timedelta(days=1))
+    reviews = [s for s in slots if s["slot"] != "new"]
+    assert reviews and all(s["topic_id"] in passed and s["difficulty"] == "medium" for s in reviews)
+    assert all(s["difficulty"] == "easy" for s in slots if s["slot"] == "new")
