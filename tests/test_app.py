@@ -287,3 +287,287 @@ def test_review_slots_use_earned_level():
     reviews = [s for s in slots if s["slot"] != "new"]
     assert reviews and all(s["topic_id"] in passed and s["difficulty"] == "medium" for s in reviews)
     assert all(s["difficulty"] == "easy" for s in slots if s["slot"] == "new")
+
+
+# --- config.yaml daily mix ----------------------------------------------------
+
+def test_daily_mix_file(tmp_path):
+    import pytest
+    from app import config
+    f = tmp_path / "config.yaml"
+    assert config.load_daily_mix(tmp_path / "missing.yaml") == config.MIX_DEFAULTS
+    f.write_text("daily_mix:\n  new: 3\n  older: 4\n")
+    mix = config.load_daily_mix(f)
+    assert (mix["new"], mix["recent"], mix["older"], mix["min_llm"]) == (3, 2, 4, 2)
+    for bad, msg in [("daily_mix:\n  nwe: 3\n", "unknown"), ("daily_mix:\n  new: two\n", "whole number"),
+                     ("daily_mix:\n  new: -1\n", "whole number"),
+                     ("daily_mix:\n  new: 0\n  recent: 0\n  older: 0\n", "at least 1"),
+                     ("daily_mix:\n  new: 2\n  recent: 0\n  older: 0\n  min_coding: 2\n", "min_coding")]:
+        f.write_text(bad)
+        with pytest.raises(ValueError, match=msg):
+            config.load_daily_mix(f)
+
+
+def test_repo_config_yaml_is_valid():
+    from app import config
+    assert config.load_daily_mix(config.ROOT / "config.yaml")["new"] >= 0
+
+
+def test_selector_follows_daily_mix(monkeypatch):
+    from app import config
+    for k, v in {"N_NEW": 6, "N_RECENT": 3, "N_OLDER": 4, "SET_SIZE": 13, "MIN_CODING": 3, "MIN_LLM": 3}.items():
+        monkeypatch.setattr(config, k, v)
+    with db.tx() as conn:
+        slots = selector.select_slots(conn, D0)
+    types = Counter(s["qtype"] for s in slots)
+    assert len(slots) == 13 and types["coding"] >= 3 and types["llm"] >= 3
+
+
+# --- resume, taxonomy additions and project questions -------------------------
+
+RESUME = ("Jane Doe, ML engineer.\n" + "Built ranking and retrieval systems at scale. " * 10 +
+          "\nProject: Fraud scoring service\nProject: RAG support assistant\n")
+
+
+def save_and_read(text=RESUME):
+    from app import profile
+    profile.save_resume(profile.clean_text(text), "resume.txt")
+    profile.parse_resume()
+
+
+def test_resume_text_checks():
+    import pytest
+    from app import profile
+    with pytest.raises(profile.ResumeError, match="almost no text"):
+        profile.clean_text("too short")
+    with pytest.raises(profile.ResumeError, match="PDF or a plain-text"):
+        profile.extract_text("cv.doc", b"\xff\xfe\x00bad")
+    assert "ranking" in profile.extract_text("cv.txt", RESUME.encode())
+
+
+def test_resume_pdf_text():
+    from app import profile
+    body = "BT /F1 12 Tf 72 720 Td (" + "Built ranking and retrieval models at scale. " * 6 + ") Tj ET"
+    objs = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R "
+            "/Resources << /Font << /F1 5 0 R >> >> >>",
+            f"<< /Length {len(body)} >>\nstream\n{body}\nendstream",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    out, offsets = "%PDF-1.4\n", []
+    for i, o in enumerate(objs, 1):
+        offsets.append(len(out)); out += f"{i} 0 obj\n{o}\nendobj\n"
+    xref = len(out)
+    out += f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n" + "".join(f"{o:010d} 00000 n \n" for o in offsets)
+    out += f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n"
+    assert "ranking and retrieval" in profile.extract_text("cv.pdf", out.encode())
+
+
+def test_resume_read_adds_topics_and_projects():
+    import yaml
+    from app import config, profile
+    save_and_read()
+    data = yaml.safe_load(config.TAXONOMY_PATH.read_text())
+    assert "Fake topic: LLM evals" in data["llm_engineer"]
+    assert "# from resume" in config.TAXONOMY_PATH.read_text()
+    p = profile.load_profile()
+    assert p["resume"]["status"] == "done"
+    assert {t["name"] for t in p["topics"]} == {data["research_engineer"][0], "Fake topic: LLM evals"}
+    assert [x["name"] for x in p["projects"]] == ["Fraud scoring service", "RAG support assistant"]
+    assert all(x["angles"] == 6 and len(x["bank"]) == 6 for x in p["projects"])
+    # Reading again doesn't duplicate anything
+    profile.parse_resume()
+    assert config.TAXONOMY_PATH.read_text().count("Fake topic: LLM evals") == 1
+    with db.tx() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM project_angles").fetchone()[0] == 12
+
+
+def test_resume_topics_first_and_one_project_question():
+    save_and_read()
+    generator.generate_day(D0)
+    rows = slots_of(D0.isoformat())
+    with db.tx() as conn:
+        resume_ids = {r[0] for r in conn.execute("SELECT id FROM topics WHERE on_resume=1")}
+        used = conn.execute("SELECT COUNT(*) FROM project_angles WHERE question_id IS NOT NULL").fetchone()[0]
+    assert len(rows) == 10
+    assert resume_ids <= {r["topic_id"] for r in rows}
+    project = [r for r in rows if r["slot"] == "project"]
+    assert len(project) == 1 and project[0]["qtype"] == "project" and project[0]["track"] == "projects"
+    assert used == 1
+    generator.regenerate_day(D0)  # a discarded set gives its angle back
+    with db.tx() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM project_angles WHERE question_id IS NOT NULL").fetchone()[0] == 1
+
+
+def test_mix_with_resume_and_after_removing_it():
+    from app import profile
+    save_and_read()
+    day = D0
+    for _ in range(12):
+        scheduler.tick(datetime.combine(day, datetime.min.time()).replace(hour=7, minute=5))
+        answer_all(day.isoformat(), lambda p: "word " * (p % 11))
+        scheduler.process_pipeline(day.isoformat())
+        day += timedelta(days=1)
+    with db.tx() as conn:
+        slots = selector.select_slots(conn, day)
+    assert Counter(s["slot"] for s in slots) == {"new": 5, "recent": 2, "older": 2, "project": 1}
+    proj = next(s for s in slots if s["slot"] == "project")
+    assert proj["project_summary"] and proj["previous_questions"]
+    profile.remove_resume()
+    with db.tx() as conn:
+        slots = selector.select_slots(conn, day)
+    assert Counter(s["slot"] for s in slots) == {"new": 5, "recent": 2, "older": 3}
+
+
+def test_project_cannot_exceed_older(tmp_path):
+    import pytest
+    from app import config
+    f = tmp_path / "c.yaml"
+    f.write_text("daily_mix:\n  older: 1\n  project: 2\n")
+    with pytest.raises(ValueError, match="project"):
+        config.load_daily_mix(f)
+
+
+def test_profile_pages():
+    import time
+    from fastapi.testclient import TestClient
+    from app.main import app
+    with TestClient(app) as c:
+        assert "Add your resume" in c.get("/profile").text
+        r = c.post("/profile/resume", data={"text": "short"}, follow_redirects=False)
+        assert "almost%20no%20text" in r.headers["location"]
+        assert c.post("/profile/resume", data={"text": RESUME}, follow_redirects=False).status_code == 303
+        for _ in range(100):
+            if c.get("/api/profile/status").json()["status"] == "done":
+                break
+            time.sleep(0.05)
+        page = c.get("/profile").text
+        assert "Fraud scoring service" in page and "Fake topic: LLM evals" in page
+        assert "On your resume" in c.get("/topics").text
+        assert c.post("/profile/remove", follow_redirects=False).status_code == 303
+        assert "Add your resume" in c.get("/profile").text
+
+
+# --- quick-revision MCQs --------------------------------------------------------
+
+def mcqs_of(iso):
+    with db.tx() as conn:
+        return [dict(r) for r in conn.execute(
+            "SELECT m.*, t.track FROM mcqs m JOIN topics t ON t.id=m.topic_id WHERE date=? ORDER BY position", (iso,))]
+
+
+def test_mcqs_are_written_with_the_set():
+    import json
+    generator.generate_day(D0)
+    ms, written = mcqs_of(D0.isoformat()), {s["topic_id"] for s in slots_of(D0.isoformat())}
+    assert [m["position"] for m in ms] == [1, 2, 3, 4, 5]
+    assert not {m["topic_id"] for m in ms} & written          # different topics from the written questions
+    assert max(Counter(m["track"] for m in ms).values()) <= 2
+    for m in ms:
+        opts = json.loads(m["options"])
+        assert len(opts) == 4 and opts[m["answer"]].startswith("Right:") and m["chosen"] is None
+    assert len({m["answer"] for m in ms}) > 1                  # options are shuffled, not always A
+    generator.regenerate_day(D0)
+    assert len(mcqs_of(D0.isoformat())) == 5
+
+
+def test_mcq_count_from_config(monkeypatch, tmp_path):
+    import pytest
+    from app import config
+    monkeypatch.setattr(config, "N_MCQ", 0)
+    generator.generate_day(D0)
+    assert mcqs_of(D0.isoformat()) == []
+    f = tmp_path / "config.yaml"
+    f.write_text("daily_mix:\n  mcq: 21\n")
+    with pytest.raises(ValueError, match="mcq"):
+        config.load_daily_mix(f)
+    assert config.load_daily_mix(config.ROOT / "config.yaml")["mcq"] == 5
+
+
+def test_bad_mcq_output_fails_generation(monkeypatch):
+    import pytest
+    from app import claude_client, fakes
+    real = fakes.respond
+
+    def three_options(task, prompt):
+        out = real(task, prompt)
+        if task == "mcq":
+            out["mcqs"][0]["options"] = out["mcqs"][0]["options"][:3]
+        return out
+    monkeypatch.setattr(fakes, "respond", three_options)
+    with pytest.raises(claude_client.ClaudeError, match="4 distinct options"):
+        generator.generate_day(D0)
+    assert not generator.has_set(D0)
+
+
+def test_mcq_topics_skip_rested_and_favor_wrong():
+    generator.generate_day(D0)
+    iso = D0.isoformat()
+    first = mcqs_of(iso)
+    with db.tx() as conn:   # answer every MCQ right, then check the next day avoids them
+        conn.execute("UPDATE mcqs SET chosen=answer WHERE date=?", (iso,))
+        nxt = selector.select_mcq_topics(conn, D0 + timedelta(days=1), set())
+    assert len(nxt) == 5
+    assert len({m["topic_id"] for m in first} & {s["topic_id"] for s in nxt}) <= 1
+
+
+def test_mcq_web_flow(sent):
+    import time
+    from fastapi.testclient import TestClient
+    from app.main import app
+    today = date.today().isoformat()
+    with TestClient(app) as c:
+        generator.generate_day(date.today())
+        page = c.get("/").text
+        assert "Quick revision" in page and page.count('type="radio"') == 20
+        ms = mcqs_of(today)
+        # first two right (one saved as you click, one sent with the form), third wrong, rest blank
+        assert c.post("/api/mcq", json={"mcq_id": ms[0]["id"], "choice": ms[0]["answer"]}).status_code == 200
+        assert c.post("/api/mcq", json={"mcq_id": ms[0]["id"], "choice": 7}).status_code == 422
+        form = {f"mcq_{ms[1]['id']}": str(ms[1]["answer"]), f"mcq_{ms[2]['id']}": str((ms[2]["answer"] + 1) % 4)}
+        assert c.post(f"/submit/{today}", data=form, follow_redirects=False).status_code == 303
+        assert c.post("/api/mcq", json={"mcq_id": ms[3]["id"], "choice": 0}).status_code == 409
+        for _ in range(100):
+            if c.get(f"/api/day/{today}/status").json()["status"] == "done":
+                break
+            time.sleep(0.05)
+        report = c.get(f"/report/{today}").text
+        assert "2 of 5 right" in report and "your pick" in report and "Not answered." in report
+
+
+# --- tracks to practise and the DSA track ---------------------------------------
+
+def test_dsa_track_is_seeded_and_asked_as_coding():
+    import json
+    db.set_setting(selector.TRACKS_OFF_KEY, json.dumps([t for t in selector.TRACKS if t != "dsa"]))
+    with db.tx() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM topics WHERE track='dsa'").fetchone()[0] >= 20
+        slots = selector.select_slots(conn, D0)
+    assert len(slots) == 10 and all(s["track"] == "dsa" and s["qtype"] == "coding" for s in slots)
+
+
+def test_switched_off_tracks_are_never_picked():
+    import json
+    db.set_setting(selector.TRACKS_OFF_KEY, json.dumps(["system_design", "llm_engineer"]))
+    day = D0
+    for _ in range(3):
+        generator.generate_day(day)
+        tracks = {s["track"] for s in slots_of(day.isoformat())} | {m["track"] for m in mcqs_of(day.isoformat())}
+        assert tracks and not tracks & {"system_design", "llm_engineer"}
+        day += timedelta(days=1)
+
+
+def test_profile_track_form():
+    import json
+    from fastapi.testclient import TestClient
+    from app.main import app
+    with TestClient(app) as c:
+        page = c.get("/profile").text
+        assert "Tracks to practise" in page and page.count('name="track"') == len(selector.TRACKS)
+        assert page.count("checked") >= len(selector.TRACKS)          # all on by default
+        r = c.post("/profile/tracks", data={"track": ["data_science", "dsa"]}, follow_redirects=False)
+        assert "Tracks%20saved" in r.headers["location"]
+        off = json.loads(db.get_setting(selector.TRACKS_OFF_KEY))
+        assert set(off) == set(selector.TRACKS) - {"data_science", "dsa"}
+        r = c.post("/profile/tracks", data={}, follow_redirects=False)
+        assert "at%20least%20one" in r.headers["location"]
+        assert json.loads(db.get_setting(selector.TRACKS_OFF_KEY)) == off   # unchanged

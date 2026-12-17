@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS topics (
     miss_summary TEXT,             -- <=300 chars: what the user keeps getting wrong
     level INTEGER NOT NULL DEFAULT 0,   -- index into config.LEVELS
     streak INTEGER NOT NULL DEFAULT 0,  -- passes in a row at the current level
+    on_resume INTEGER NOT NULL DEFAULT 0, -- 1 = on the saved resume: picked first for new slots
     UNIQUE(track, name)
 );
 CREATE TABLE IF NOT EXISTS daily_sets (
@@ -36,9 +37,9 @@ CREATE TABLE IF NOT EXISTS questions (
     id INTEGER PRIMARY KEY,
     date TEXT NOT NULL REFERENCES daily_sets(date),
     position INTEGER NOT NULL,
-    slot TEXT NOT NULL,            -- new | recent | older
+    slot TEXT NOT NULL,            -- new | recent | older | project
     topic_id INTEGER NOT NULL REFERENCES topics(id),
-    qtype TEXT NOT NULL,           -- concept | coding | design | llm
+    qtype TEXT NOT NULL,           -- concept | coding | design | llm | project
     difficulty TEXT NOT NULL,
     title TEXT NOT NULL,
     prompt_z BLOB NOT NULL,
@@ -71,7 +72,45 @@ CREATE TABLE IF NOT EXISTS materials (
     note_z BLOB,
     verified INTEGER NOT NULL DEFAULT 0
 );
+-- Quick revision: multiple-choice questions on the basics, marked locally (no Claude grading).
+CREATE TABLE IF NOT EXISTS mcqs (
+    id INTEGER PRIMARY KEY,
+    date TEXT NOT NULL REFERENCES daily_sets(date),
+    position INTEGER NOT NULL,     -- 1..config.N_MCQ, shown after the written questions
+    topic_id INTEGER NOT NULL REFERENCES topics(id),
+    kind TEXT NOT NULL,            -- formula | definition | abbreviation | fact
+    question TEXT NOT NULL,
+    options TEXT NOT NULL,         -- JSON list of 4 strings
+    answer INTEGER NOT NULL,       -- index of the correct option
+    explanation TEXT,
+    chosen INTEGER                 -- the candidate's pick; NULL = not answered
+);
+CREATE INDEX IF NOT EXISTS idx_mcqs_date ON mcqs(date);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
+-- Profile: at most one resume. Its projects are topics in the "projects" track.
+CREATE TABLE IF NOT EXISTS resume (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    filename TEXT,
+    text_z BLOB NOT NULL,
+    uploaded_at TEXT NOT NULL,
+    status TEXT NOT NULL,          -- reading | done | error
+    parsed_at TEXT,
+    summary_z BLOB,
+    added_topics TEXT,             -- JSON [[track, name], ...] appended to taxonomy.yaml by the last read
+    last_error TEXT
+);
+CREATE TABLE IF NOT EXISTS projects (
+    id INTEGER PRIMARY KEY,
+    topic_id INTEGER NOT NULL UNIQUE REFERENCES topics(id),
+    summary_z BLOB,
+    active INTEGER NOT NULL DEFAULT 1   -- 0 = not on the current resume (history is kept)
+);
+CREATE TABLE IF NOT EXISTS project_angles (  -- the question bank: one angle becomes one question
+    id INTEGER PRIMARY KEY,
+    project_id INTEGER NOT NULL REFERENCES projects(id),
+    angle TEXT NOT NULL,
+    question_id INTEGER REFERENCES questions(id)   -- NULL = not asked yet
+);
 """
 
 
@@ -107,7 +146,8 @@ def init_db() -> None:
 def migrate(conn: sqlite3.Connection) -> None:
     added = {
         "daily_sets": [("last_reminder_at", "TEXT")],
-        "topics": [("level", "INTEGER NOT NULL DEFAULT 0"), ("streak", "INTEGER NOT NULL DEFAULT 0")],
+        "topics": [("level", "INTEGER NOT NULL DEFAULT 0"), ("streak", "INTEGER NOT NULL DEFAULT 0"),
+                   ("on_resume", "INTEGER NOT NULL DEFAULT 0")],
         "grades": [("level_before", "TEXT"), ("level_after", "TEXT"), ("streak_after", "INTEGER")],
     }
     for table, columns in added.items():

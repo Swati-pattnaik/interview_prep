@@ -8,7 +8,7 @@
 {% block body %}
 <header class="page-head">
   <h1>{{ day_label }}</h1>
-  {% if ds %}<p class="muted">Answer all {{ qs|length }}, then submit for grading. Drafts save as you type. Until you submit, reminders come every {{ reminder_interval }}h from {{ reminder_time }} to {{ reminder_end }}.</p>{% endif %}
+  {% if ds %}<p class="muted">Answer all {{ qs|length + mcqs|length }}{% if mcqs %} ({{ qs|length }} written, {{ mcqs|length }} quick multiple choice){% endif %}, then submit for grading. Drafts save as you type. Until you submit, reminders come every {{ reminder_interval }}h from {{ reminder_time }} to {{ reminder_end }}.</p>{% endif %}
 </header>
 
 {% if not ds %}
@@ -36,9 +36,11 @@
   </section>
   {% endfor %}
   </div>
+  {% if mcqs %}{% set marked = false %}{% include "_mcqs.html" %}{% endif %}
   <div class="submit-bar">
     <div class="ticks">
       {% for q in qs %}<a href="#q{{ q.position }}" data-qid="{{ q.id }}" title="Go to question {{ q.position }}">{{ q.position }}</a>{% endfor %}
+      {% for m in mcqs %}{% set n = qs|length + m.position %}<a href="#q{{ n }}" class="mc" data-mcq="{{ m.id }}" title="Go to question {{ n }} (multiple choice)">{{ n }}</a>{% endfor %}
       <span id="progress" role="status"></span>
     </div>
     <button class="btn primary" type="submit"

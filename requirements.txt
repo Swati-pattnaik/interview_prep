@@ -7,3 +7,4 @@ pyyaml>=6
 markdown>=3.6
 pytest>=8
 aiosmtpd>=1.4
+pypdf>=4

@@ -1,0 +1,24 @@
+# Daily question mix. After editing, run `make restart` to apply it.
+# It takes effect from the next set written; a set that's already written keeps its questions.
+#
+# Questions per day = new + recent + older (5 + 2 + 3 = 10 by default).
+# Early on, when there aren't enough topics to review yet, the empty review
+# slots are filled with new topics, so the total stays the same.
+daily_mix:
+  new: 5           # topics you haven't been asked yet
+  recent: 2        # review: topics asked in the last `recent_days` days
+  older: 3         # review: topics asked before that
+  recent_days: 7   # where "recent" ends and "older" begins
+
+  # Only when a resume is saved on the Profile page: this many of the `older`
+  # slots become questions about your own projects (5 + 2 + 2 + 1 project = 10).
+  project: 1
+
+  # Minimums within each day's questions. Together they can't exceed the total.
+  min_coding: 2
+  min_llm: 2
+
+  # Quick revision: this many multiple-choice questions on the basics (formulas,
+  # definitions, what abbreviations stand for), on top of the questions above.
+  # They're marked as soon as you submit and don't change topic levels. 0 turns them off.
+  mcq: 5

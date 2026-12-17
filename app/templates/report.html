@@ -16,7 +16,7 @@
     {% set wrong = qs | selectattr('score', 'lt', pass_score) | list | length %}
     <div class="total">
       <div class="ring hand" aria-label="Average {{ '%.1f' % avg }} out of 10">{{ '%.1f' % avg }}<small>out of 10</small></div>
-      <p>{% if wrong %}{{ wrong }} of {{ qs|length }} below the pass mark of {{ '%g' % pass_score }}. Each one has reading attached.{% else %}Every answer passed the mark of {{ '%g' % pass_score }}.{% endif %}</p>
+      <p>{% if wrong %}{{ wrong }} of {{ qs|length }} below the pass mark of {{ '%g' % pass_score }}. Each one has reading attached.{% else %}Every answer passed the mark of {{ '%g' % pass_score }}.{% endif %}{% if mcqs %}<br>Quick revision: <a href="#revision">{{ mcq_right }} of {{ mcqs|length }} right</a>.{% endif %}</p>
     </div>
   {% endif %}
 </header>
@@ -60,5 +60,6 @@
 </section>
 {% endfor %}
 </div>
+{% if mcqs %}{% set marked = true %}{% include "_mcqs.html" %}{% endif %}
 {% endblock %}
 {% block scripts %}<script src="/static/app.js"></script>{% endblock %}

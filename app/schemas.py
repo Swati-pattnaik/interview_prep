@@ -1,4 +1,5 @@
 """JSON schemas passed to `claude -p --json-schema`."""
+from .selector import TRACKS
 
 GENERATE = {
     "type": "object",
@@ -76,4 +77,58 @@ MATERIALS = {
         }
     },
     "required": ["items"],
+}
+
+RESUME = {
+    "type": "object",
+    "properties": {
+        "summary": {"type": "string"},
+        "topics": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "track": {"type": "string",
+                              "enum": TRACKS},
+                    "name": {"type": "string"},
+                },
+                "required": ["track", "name"],
+            },
+        },
+        "projects": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string"},
+                    "summary": {"type": "string"},
+                    "angles": {"type": "array", "items": {"type": "string"}},
+                },
+                "required": ["name", "summary", "angles"],
+            },
+        },
+    },
+    "required": ["summary", "topics", "projects"],
+}
+
+MCQ = {
+    "type": "object",
+    "properties": {
+        "mcqs": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "position": {"type": "integer"},
+                    "kind": {"type": "string", "enum": ["formula", "definition", "abbreviation", "fact"]},
+                    "question": {"type": "string"},
+                    "options": {"type": "array", "items": {"type": "string"}, "minItems": 4, "maxItems": 4},
+                    "answer": {"type": "integer", "minimum": 0, "maximum": 3},
+                    "explanation": {"type": "string"},
+                },
+                "required": ["position", "kind", "question", "options", "answer", "explanation"],
+            },
+        }
+    },
+    "required": ["mcqs"],
 }

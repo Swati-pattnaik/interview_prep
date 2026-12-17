@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block body %}
+<header class="page-head">
+  <h1>Profile</h1>
+  <p class="muted">Your resume is optional. With it, topics you list are asked first, missing ones are added to the topic list, and {{ n_project }} of the {{ n_older }} older-review questions each day becomes a question about one of your projects.</p>
+  {% if msg %}<p class="notice {{ '' if 'removed' in msg or 'saved' in msg else 'warn' }}" role="status">{{ msg }}</p>{% endif %}
+</header>
+
+<section class="sheet plain" id="tracks">
+  <h2>Tracks to practise</h2>
+  <p class="muted small">Written questions and quick-revision questions come only from the tracks you tick. Topics you've already answered keep their history if you switch a track off.</p>
+  <form method="post" action="/profile/tracks">
+    <fieldset class="tracks">
+      <legend class="sr-only">Tracks</legend>
+      {% for t in track_choices %}
+      <label class="check">
+        <input type="checkbox" name="track" value="{{ t.key }}" {% if t.on %}checked{% endif %}>
+        <span class="track track-{{ t.key }}">{{ t.label }}</span>
+        <span class="muted small">{{ t.topics }} topics</span>
+      </label>
+      {% endfor %}
+    </fieldset>
+    <div><button class="btn">Save tracks</button></div>
+  </form>
+</section>
+
+{% if resume and resume.status == 'reading' %}
+  <p class="notice" id="reading" role="status">Claude is reading your resume. This takes a minute or two, and the page updates by itself.</p>
+{% elif resume and resume.status == 'error' %}
+  <div class="notice warn" role="alert">
+    <p>Reading the resume failed: {{ resume.last_error }}</p>
+    <form method="post" action="/profile/reread"><button class="btn">Try reading it again</button></form>
+  </div>
+{% endif %}
+
+{% if resume %}
+<section class="sheet plain">
+  <h2>Your resume</h2>
+  <p class="facts"><span>{{ resume.filename }}</span><span>Saved {{ resume.uploaded_at[:16].replace('T', ' ') }}</span><span>{{ '{:,}'.format(resume.chars) }} characters</span></p>
+  {% if resume.summary %}<p>{{ resume.summary }}</p>{% endif %}
+  <div class="row">
+    <form method="post" action="/profile/reread"><button class="btn">Read it again</button></form>
+    <form method="post" action="/profile/remove" onsubmit="return confirm('Remove your resume? Project questions stop from the next set. Topics already added to the topic list stay.')">
+      <button class="btn danger">Remove resume</button></form>
+  </div>
+</section>
+
+{% if projects %}
+<section class="sheet plain">
+  <h2>Your projects</h2>
+  <p class="muted small">One project question a day, starting with projects you haven't been asked about. Each project has a bank of angles to probe, used one per question, and its own difficulty level.</p>
+  {% for p in projects %}
+  <article class="project">
+    <h3>{{ p.name }}</h3>
+    <p class="facts">
+      <span class="gauge" data-l="{{ p.level }}"><i aria-hidden="true"><b></b><b></b><b></b><b></b></i>{{ levels[p.level]|capitalize }}</span>
+      <span>{% if p.times_asked %}Asked {{ p.times_asked }}×, {{ '%.1f' % p.ewma_score if p.ewma_score is not none else '–' }} avg{% else %}Not asked yet{% endif %}</span>
+      <span>{{ p.angles - p.asked }} of {{ p.angles }} angles left</span>
+    </p>
+    <p>{{ p.summary }}</p>
+    {% if p.bank %}
+    <details><summary>Angles still to ask</summary>
+      <ol>{% for a in p.bank %}<li>{{ a }}</li>{% endfor %}</ol>
+    </details>
+    {% endif %}
+  </article>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if topics %}
+<section class="sheet plain">
+  <h2>Topics from your resume</h2>
+  <p class="muted small">These come first when new topics are picked.{% if resume.added_topics %} New to the topic list (added to <code>data/taxonomy.yaml</code>) are shown in amber.{% endif %}</p>
+  {% set added = resume.added_topics | map('last') | list %}
+  {% for track, items in topics | groupby('track') %}
+    <h3><span class="track track-{{ track }}"></span>{{ TRACK_LABEL[track] }}</h3>
+    <ul class="chips">{% for t in items %}<li class="{{ 'new' if t.name in added else '' }}">{{ t.name }}</li>{% endfor %}</ul>
+  {% endfor %}
+</section>
+{% endif %}
+{% endif %}
+
+<section class="sheet plain">
+  <h2>{{ 'Replace your resume' if resume else 'Add your resume' }}</h2>
+  <form class="upload" method="post" action="/profile/resume" enctype="multipart/form-data">
+    <label>Upload a PDF (up to 5 MB)
+      <input type="file" name="file" accept=".pdf,.txt,application/pdf,text/plain"></label>
+    <label>Or paste the text
+      <textarea name="text" rows="8" placeholder="Paste your resume here"></textarea></label>
+    <p class="muted small">The text is saved in your local database and sent to Claude to read. Nothing else is shared.</p>
+    <div><button class="btn primary">Save and read resume</button></div>
+  </form>
+</section>
+{% endblock %}
+{% block scripts %}<script src="/static/app.js"></script>{% endblock %}

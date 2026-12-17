@@ -21,6 +21,7 @@
   <a href="/" {% if path == '/' or path.startswith('/report') or path.startswith('/q/') %}aria-current="page"{% endif %}>Today</a>
   <a href="/history" {% if path.startswith('/history') %}aria-current="page"{% endif %}>History</a>
   <a href="/topics" {% if path.startswith('/topics') %}aria-current="page"{% endif %}>Topics</a>
+  <a href="/profile" {% if path.startswith('/profile') %}aria-current="page"{% endif %}>Profile</a>
   <a href="/settings" {% if path.startswith('/settings') %}aria-current="page"{% endif %}>Settings</a>
 </nav>
 <main>{% block body %}{% endblock %}</main>

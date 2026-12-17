@@ -1,0 +1,52 @@
+{# Quick-revision MCQs. `marked` = show the answer key (report); otherwise the options are radio buttons (today). #}
+<header class="section-head" id="revision">
+  <h2>Quick revision</h2>
+  {% if marked %}
+    <p class="muted">{{ mcq_right }} of {{ mcqs|length }} right. These don't count toward the average above or change topic levels.</p>
+  {% else %}
+    <p class="muted">The basics: formulas, definitions and what abbreviations stand for. Pick one answer each; they're marked as soon as you submit.</p>
+  {% endif %}
+</header>
+<div class="sheet">
+{% for m in mcqs %}
+{% set n = qs|length + m.position %}
+<section class="q mcq {% if marked %}{{ 'pass' if m.correct else 'fail' }}{% endif %}" id="q{{ n }}">
+  <span class="num">{{ n }}</span>
+  <div class="body">
+    <div class="stem md" id="stem-{{ m.id }}">{{ m.question | md }}</div>
+    <p class="meta">
+      <span class="track track-{{ m.track }}">{{ TRACK_LABEL[m.track] }}</span>
+      <span>{{ m.topic }}</span>
+      <span>{{ MCQ_KIND_LABEL.get(m.kind, m.kind) }}</span>
+    </p>
+    {% if marked %}
+      <ol class="options" type="A">
+      {% for o in m.options %}
+        {% set right = loop.index0 == m.answer %}{% set picked = loop.index0 == m.chosen %}
+        <li class="opt {{ 'right' if right }} {{ 'picked' if picked }}">
+          <span class="bubble" aria-hidden="true">{{ 'ABCD'[loop.index0] }}</span>
+          <span class="md">{{ o | md }}</span>
+          {% if right %}<span class="note hand">correct</span>{% elif picked %}<span class="note hand">your pick</span>{% endif %}
+        </li>
+      {% endfor %}
+      </ol>
+      {% if m.chosen is none %}<p class="muted small">Not answered.</p>{% endif %}
+      <div class="md explain">{{ m.explanation | md }}</div>
+    {% else %}
+      <fieldset class="options" aria-labelledby="stem-{{ m.id }}">
+      {% for o in m.options %}
+        <label class="opt">
+          <input type="radio" name="mcq_{{ m.id }}" value="{{ loop.index0 }}" data-mcq="{{ m.id }}" {% if m.chosen == loop.index0 %}checked{% endif %}>
+          <span class="bubble" aria-hidden="true">{{ 'ABCD'[loop.index0] }}</span>
+          <span class="md">{{ o | md }}</span>
+        </label>
+      {% endfor %}
+      </fieldset>
+    {% endif %}
+  </div>
+  <div class="mark">
+    {% if marked %}<span class="tickmark hand" aria-label="{{ 'Right' if m.correct else 'Wrong' }}">{{ '✓' if m.correct else '✗' }}</span>{% endif %}
+  </div>
+</section>
+{% endfor %}
+</div>

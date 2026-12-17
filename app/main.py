@@ -1,10 +1,12 @@
 """FastAPI app: today's questions, reports, history, topic strength, settings. Runs the tick loop."""
 import asyncio
+import json
 import logging
 import os
 import threading
 from contextlib import asynccontextmanager
 from datetime import date, datetime
+from urllib.parse import quote
 
 import markdown as md
 from fastapi import FastAPI, Form, HTTPException, Request
@@ -14,7 +16,7 @@ from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 from pydantic import BaseModel
 
-from . import config, db, generator, mailer, scheduler
+from . import config, db, generator, mailer, profile, scheduler, selector
 from .store import unz, z
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -58,10 +60,11 @@ def day_label(iso: str) -> str:
 
 TRACK_LABEL = {
     "research_engineer": "Research Eng", "data_science": "Data Science",
-    "llm_engineer": "LLM / AI Eng", "system_design": "System Design",
+    "llm_engineer": "LLM / AI Eng", "system_design": "System Design", "dsa": "DSA",
+    "projects": "Your projects",
 }
 templates.env.globals["TRACK_LABEL"] = TRACK_LABEL
-templates.env.globals["QTYPE_LABEL"] = {"concept": "Concept", "coding": "Coding", "design": "System design", "llm": "LLM practice"}
+templates.env.globals["QTYPE_LABEL"] = {"concept": "Concept", "coding": "Coding", "design": "System design", "llm": "LLM practice", "project": "Project deep-dive"}
 
 
 def _run_bg(fn, *args):
@@ -97,6 +100,20 @@ def _load_day(iso: str) -> tuple[dict | None, list[dict]]:
     return (dict(ds) if ds else None), qs
 
 
+def load_mcqs(iso: str) -> list[dict]:
+    """The day's quick-revision MCQs. `correct` is None until one is picked."""
+    with db.tx() as conn:
+        rows = conn.execute(
+            """SELECT m.*, t.name topic, t.track FROM mcqs m JOIN topics t ON t.id=m.topic_id
+               WHERE m.date=? ORDER BY m.position""", (iso,)).fetchall()
+    return [{**dict(r), "options": json.loads(r["options"]),
+             "correct": None if r["chosen"] is None else r["chosen"] == r["answer"]} for r in rows]
+
+
+templates.env.globals["MCQ_KIND_LABEL"] = {
+    "formula": "Formula", "definition": "Definition", "abbreviation": "Abbreviation", "fact": "Key fact"}
+
+
 @app.get("/", response_class=HTMLResponse)
 def today(request: Request):
     iso = date.today().isoformat()
@@ -104,7 +121,7 @@ def today(request: Request):
     if ds and ds["status"] != "open":
         return RedirectResponse(f"/report/{iso}", status_code=303)
     return templates.TemplateResponse(request, "today.html", {
-        "ds": ds, "qs": qs, "iso": iso, "day_label": day_label(iso), "generate_time": db.get_setting("generate_time"),
+        "ds": ds, "qs": qs, "mcqs": load_mcqs(iso), "iso": iso, "day_label": day_label(iso), "generate_time": db.get_setting("generate_time"),
         "reminder_time": db.get_setting("reminder_time"),
         "reminder_interval": db.get_setting("reminder_interval_hours"),
         "reminder_end": db.get_setting("reminder_end_time"),
@@ -142,6 +159,24 @@ def save_draft(d: Draft):
     return JSONResponse({"ok": True, "saved_at": datetime.now().strftime("%H:%M:%S")})
 
 
+class McqPick(BaseModel):
+    mcq_id: int
+    choice: int
+
+
+@app.post("/api/mcq")
+def save_mcq_pick(p: McqPick):
+    if not 0 <= p.choice < 4:
+        raise HTTPException(422, "choice must be 0-3")
+    with db.tx() as conn:
+        row = conn.execute(
+            "SELECT ds.status FROM mcqs m JOIN daily_sets ds ON ds.date=m.date WHERE m.id=?", (p.mcq_id,)).fetchone()
+        if row is None or row["status"] != "open":
+            raise HTTPException(409, "set is not open")
+        conn.execute("UPDATE mcqs SET chosen=? WHERE id=?", (p.choice, p.mcq_id))
+    return {"ok": True}
+
+
 @app.post("/submit/{iso}")
 async def submit(iso: str, request: Request):
     form = await request.form()
@@ -157,6 +192,10 @@ async def submit(iso: str, request: Request):
                    ON CONFLICT(question_id) DO UPDATE SET draft_z=excluded.draft_z, answer_z=excluded.answer_z,
                    submitted_at=excluded.submitted_at, skipped=excluded.skipped""",
                 (q["id"], z(text), z(text), now, int(not text)))
+        for m in conn.execute("SELECT id FROM mcqs WHERE date=?", (iso,)).fetchall():
+            pick = str(form.get(f"mcq_{m['id']}", ""))
+            if pick in ("0", "1", "2", "3"):
+                conn.execute("UPDATE mcqs SET chosen=? WHERE id=?", (int(pick), m["id"]))
         conn.execute("UPDATE daily_sets SET status='submitted', submitted_at=? WHERE date=?", (now, iso))
     _run_bg(scheduler.process_pipeline, iso)
     return RedirectResponse(f"/report/{iso}", status_code=303)
@@ -176,8 +215,9 @@ def report(iso: str, request: Request):
     if ds["status"] == "open" and iso == date.today().isoformat():
         return RedirectResponse("/", status_code=303)
     scores = [q["score"] for q in qs if q["score"] is not None]
+    mcqs = load_mcqs(iso)
     return templates.TemplateResponse(request, "report.html", {
-        "ds": ds, "qs": qs, "iso": iso, "day_label": day_label(iso), "pass_score": float(db.get_setting("pass_score")),
+        "ds": ds, "qs": qs, "mcqs": mcqs, "mcq_right": sum(1 for m in mcqs if m["correct"]), "iso": iso, "day_label": day_label(iso), "pass_score": float(db.get_setting("pass_score")),
         "avg": (sum(scores) / len(scores)) if scores else None,
         "levels": config.LEVELS, "level_up_streak": db.get_setting("level_up_streak"),
     })
@@ -221,13 +261,92 @@ def question_detail(qid: int, request: Request):
 @app.get("/topics", response_class=HTMLResponse)
 def topics(request: Request):
     with db.tx() as conn:
-        rows = [dict(r) for r in conn.execute("SELECT * FROM topics ORDER BY track, name")]
+        # Projects show while on the current resume, or once they have history.
+        rows = [dict(r) for r in conn.execute(
+            """SELECT t.* FROM topics t LEFT JOIN projects p ON p.topic_id = t.id
+               WHERE t.track != 'projects' OR p.active = 1 OR t.times_asked > 0
+               ORDER BY t.track = 'projects', t.track, t.name""")]
     by_track: dict[str, list] = {}
     for r in rows:
         by_track.setdefault(r["track"], []).append(r)
-    covered = sum(1 for r in rows if r["times_asked"])
+    covered = sum(1 for r in rows if r["times_asked"] and r["track"] != "projects")
+    total = sum(1 for r in rows if r["track"] != "projects")
     return templates.TemplateResponse(request, "topics.html", {
-        "by_track": by_track, "covered": covered, "total": len(rows)})
+        "by_track": by_track, "covered": covered, "total": total})
+
+
+def _track_choices() -> list[dict]:
+    with db.tx() as conn:
+        on = set(selector.active_tracks(conn))
+        counts = dict(conn.execute("SELECT track, COUNT(*) FROM topics GROUP BY track").fetchall())
+    return [{"key": tr, "label": TRACK_LABEL.get(tr, tr), "on": tr in on, "topics": counts.get(tr, 0)}
+            for tr in selector.TRACKS]
+
+
+@app.get("/profile", response_class=HTMLResponse)
+def profile_page(request: Request, msg: str = ""):
+    return templates.TemplateResponse(request, "profile.html", {
+        **profile.load_profile(), "msg": msg, "n_project": config.N_PROJECT,
+        "n_older": config.N_OLDER, "levels": config.LEVELS, "track_choices": _track_choices()})
+
+
+@app.post("/profile/tracks")
+async def profile_tracks(request: Request):
+    chosen = set((await request.form()).getlist("track"))
+    off = [tr for tr in selector.TRACKS if tr not in chosen]
+    if len(off) == len(selector.TRACKS):
+        return RedirectResponse("/profile?msg=" + quote("Choose at least one track.") + "#tracks", status_code=303)
+    db.set_setting(selector.TRACKS_OFF_KEY, json.dumps(off))
+    return RedirectResponse("/profile?msg=" + quote("Tracks saved. They apply from the next set of questions.")
+                            + "#tracks", status_code=303)
+
+
+def _parse_in_background():
+    try:
+        profile.parse_resume()
+    except Exception:
+        log.exception("reading the resume failed")
+
+
+@app.post("/profile/resume")
+async def profile_save(request: Request):
+    form = await request.form()
+    upload = form.get("file")
+    pasted = str(form.get("text") or "").strip()
+    try:
+        if upload is not None and getattr(upload, "filename", ""):
+            data = await upload.read(profile.MAX_FILE_BYTES + 1)
+            text, name = profile.extract_text(upload.filename, data), upload.filename
+        elif pasted:
+            text, name = profile.clean_text(pasted), "Pasted text"
+        else:
+            raise profile.ResumeError("Choose a PDF or paste your resume first.")
+    except profile.ResumeError as e:
+        return RedirectResponse("/profile?msg=" + quote(str(e)), status_code=303)
+    profile.save_resume(text, name)
+    _run_bg(_parse_in_background)
+    return RedirectResponse("/profile", status_code=303)
+
+
+@app.post("/profile/reread")
+def profile_reread():
+    profile.mark_reading()
+    _run_bg(_parse_in_background)
+    return RedirectResponse("/profile", status_code=303)
+
+
+@app.post("/profile/remove")
+def profile_remove():
+    profile.remove_resume()
+    return RedirectResponse("/profile?msg=" + quote("Resume removed. Project questions stop from the next set."),
+                            status_code=303)
+
+
+@app.get("/api/profile/status")
+def profile_status():
+    with db.tx() as conn:
+        r = conn.execute("SELECT status, last_error FROM resume WHERE id=1").fetchone()
+    return {"status": r["status"] if r else None, "error": r["last_error"] if r else None}
 
 
 SETTING_KEYS = ["email_from", "email_to", "generate_time", "reminder_time", "reminder_interval_hours",

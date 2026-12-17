@@ -31,4 +31,24 @@ def respond(task: str, prompt: str) -> dict:
              "resources": [{"title": "Example", "url": "https://example.com/"}]}
             for it in data
         ]}
+    if task == "mcq":
+        return {"mcqs": [
+            {"position": s["position"], "kind": "definition", "question": f"What is {s['topic']}?",
+             "options": [f"Right: {s['topic']}", "Wrong one", "Wrong two", "Wrong three"], "answer": 0,
+             "explanation": f"Because {s['topic']}."}
+            for s in data["slots"]
+        ]}
+    if task == "resume":
+        # Matches the first taxonomy topic, adds one new topic (with a colon, to exercise YAML quoting)
+        # and makes a project from every line that starts with "Project:".
+        tax = data["taxonomy"]
+        names = [line.split(":", 1)[1].strip() for line in data["resume"].splitlines()
+                 if line.lower().startswith("project:")]
+        return {
+            "summary": "Fake summary of the candidate.",
+            "topics": [{"track": "research_engineer", "name": tax["research_engineer"][0]},
+                       {"track": "llm_engineer", "name": "Fake topic: LLM evals"}],
+            "projects": [{"name": n, "summary": f"Summary of {n}.", "angles": [f"{n}: angle {i}" for i in range(1, 7)]}
+                         for n in names],
+        }
     raise ValueError(task)

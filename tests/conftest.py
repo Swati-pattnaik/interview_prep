@@ -14,6 +14,10 @@ def fresh_db(tmp_path, monkeypatch):
     from app import config, db
     monkeypatch.setattr(config, "DB_PATH", tmp_path / "t.db")
     monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    # Resume tests append to the taxonomy: never touch the real data/taxonomy.yaml.
+    tax = tmp_path / "taxonomy.yaml"
+    tax.write_text((config.ROOT / "data" / "taxonomy.yaml").read_text())
+    monkeypatch.setattr(config, "TAXONOMY_PATH", tax)
     db.init_db()
     yield
 

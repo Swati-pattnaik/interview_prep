@@ -2,7 +2,7 @@
 
 A local web app at **http://127.0.0.1:8765** that runs in the background (launchd) and:
 
-- **07:00**: picks 10 slots (**5 new topics, 2 from the last 7 days, 3 older covered topics**, weak and stale first) and has Claude (`claude -p`, Opus) write the questions. Then emails you that they're ready.
+- **07:00**: picks 10 slots (**5 new topics, 2 from the last 7 days, 3 older covered topics**, weak and stale first; change the mix in `config.yaml`) and has Claude (`claude -p`, Opus) write the questions. Then emails you that they're ready.
 - **12:00, 14:00, 16:00, 18:00, 20:00**: emails a reminder while today's set is unanswered or only partly answered (not submitted). Each email says how many you've drafted and when the next one comes. Submitting stops them. You can change the times and interval in Settings.
 - **On submit**: Claude grades all 10 against rubrics (0–10, **<7 = wrong**), updates per-topic strength, finds reading for each wrong answer with web search (every URL is checked to load), and emails a report card.
 - **Next day**: an unsubmitted set expires, its questions count as 0, and those topics come back in review.
@@ -10,8 +10,13 @@ A local web app at **http://127.0.0.1:8765** that runs in the background (launch
 
 - **Difficulty** is per topic: easy → medium → hard → expert. Every topic starts easy, goes up a level after 2 passing answers in a row (changeable in Settings), and drops a level after a wrong or skipped answer.
 
+- **Resume (optional, Profile page)**: upload a PDF or paste text. Claude matches your skills to topics (asked first), adds missing ones to `data/taxonomy.yaml`, and builds a bank of angles for each project. Then one older-review slot a day becomes a question about one of your projects (5 new, 2 recent, 2 older, 1 project). Remove the resume to go back to 5/2/3.
+- **Quick revision**: 5 multiple-choice questions a day on the basics (formulas, definitions, what abbreviations like MAPE or DPO stand for), on top of the written ones. They're marked the moment you submit, show the answer and an explanation on the report card, and don't count toward the average or topic levels. Topics you got wrong come back sooner. Set `mcq` in `config.yaml` (0 turns them off).
+- **Tracks (Profile page)**: tick which tracks to practise: Research Eng, Data Science, LLM / AI Eng, System Design and DSA (data structures and algorithms, framed for ML, DS and AI coding rounds, always asked as coding questions). All are on by default; the next set uses only the ticked ones.
+
 Tracks: ML Research Engineer, Data Scientist, LLM/AI Engineer, ML System Design (one design question every other day). At least 2 coding and 2 LLM questions a day.
 Edit topics in `data/taxonomy.yaml`; new topics are picked up on restart.
+Change how many questions you get (new, recent and older reviews, minimum coding and LLM questions, quick-revision MCQs) in `config.yaml`, then `make restart`.
 
 ## Setup
 ```sh

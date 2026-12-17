@@ -49,6 +49,7 @@ h3{font-size:15px;font-weight:650;color:var(--ink-2);margin:22px 0 6px}
 .track{color:var(--ink-2)}
 .track-research_engineer::before{background:#6A4FD0}.track-data_science::before{background:#1F8A62}
 .track-llm_engineer::before{background:#2D6FD6}.track-system_design::before{background:#B8327A}
+.track-projects::before{background:#C26A12}.track-dsa::before{background:#0E7C86}
 .gauge{display:inline-flex;align-items:center;gap:6px}
 .gauge i{display:inline-flex;gap:2px}
 .gauge b{width:5px;height:11px;border-radius:1px;background:var(--rule)}
@@ -149,6 +150,21 @@ table.list td.fail{color:var(--marker)}
 .form .hint{margin:8px 0 0}
 .row{display:flex;flex-wrap:wrap;gap:10px}
 
+/* profile */
+.resume-tag{color:#9A5A0E;margin-top:2px!important}
+.upload{display:grid;gap:14px}
+.upload input[type=file]{padding:10px;border-style:dashed;width:100%}
+.upload textarea{margin-top:0;min-height:140px;border:1.5px solid var(--rule);border-radius:4px;padding:10px;background:var(--paper)}
+.facts{display:flex;flex-wrap:wrap;gap:4px 18px;margin:6px 0 0;color:var(--ink-2);font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0 0;padding:0;list-style:none;font-size:14.5px}
+.chips .new{color:#9A5A0E}
+.project{padding:18px 0;border-top:1px solid var(--rule)}.project:first-of-type{border-top:0;padding-top:4px}
+.project h3{color:var(--ink);font-size:17px;margin:0}
+.sheet.plain>h2{margin-bottom:12px}
+.project p{margin:6px 0 0;max-width:72ch}
+.project ol{margin:8px 0 0;padding-left:22px;color:var(--ink-2)}
+.danger{border-color:var(--marker);color:var(--marker)}
+
 @media (max-width:640px){
   :root{--margin-w:40px}
   h1{font-size:27px}
@@ -164,3 +180,41 @@ table.list td.fail{color:var(--marker)}
 }
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 html{scroll-behavior:smooth}
+
+/* quick revision: multiple choice, answered like a bubble sheet */
+.section-head{margin:34px 0 14px}
+.section-head p{margin:4px 0 0;max-width:62ch}
+.mcq .stem{font-size:17px;font-weight:600;line-height:1.45}
+.mcq .stem p{margin:0}
+.options{border:0;margin:14px 0 0;padding:0;display:grid;gap:6px;list-style:none}
+.opt{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:start;gap:10px;padding:7px 10px 7px 6px;border-radius:4px;border:1.5px solid transparent}
+label.opt{cursor:pointer}
+label.opt:hover{background:#F6F8FA}
+.opt .md p{margin:0}
+.opt input{position:absolute;opacity:0;width:1px;height:1px}
+.bubble{display:grid;place-items:center;width:26px;height:22px;border:1.5px solid var(--ink-2);border-radius:50%;font-size:11.5px;font-weight:650;color:var(--ink-2)}
+.opt input:checked~.bubble{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.opt input:checked~.md{font-weight:600}
+.opt input:focus-visible~.bubble{outline:3px solid var(--focus);outline-offset:2px}
+.opt.right{border-color:var(--pass)}
+.opt.right .bubble{background:var(--pass);border-color:var(--pass);color:var(--paper)}
+.opt.picked:not(.right){border-color:var(--marker);text-decoration:line-through;text-decoration-color:var(--marker)}
+.opt.picked:not(.right) .bubble{background:var(--marker);border-color:var(--marker);color:var(--paper);text-decoration:none}
+.opt .note{font-size:13px;white-space:nowrap}
+.opt.right .note{color:var(--pass)}.opt.picked .note{color:var(--marker)}
+.explain{margin-top:12px;padding-left:14px;border-left:3px solid var(--rule);font-size:15px}
+.tickmark{display:block;font-size:34px;line-height:1;color:var(--marker)}
+.pass .tickmark{color:var(--pass)}
+.ticks{flex-wrap:wrap}
+.ticks a.mc{border-radius:50%}
+
+/* profile: track checklist */
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+fieldset.tracks{border:0;padding:0;margin:14px 0 16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px}
+.check{display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid var(--rule);border-radius:4px;cursor:pointer}
+.check:hover{background:#F6F8FA}
+.check input{width:18px;height:18px;margin:0;accent-color:var(--ink)}
+.check .track{color:var(--ink);font-weight:600;white-space:nowrap}
+.check .small{margin-left:auto}
+.check:has(input:not(:checked)){border-style:dashed}
+.check:has(input:not(:checked)) .track{color:var(--ink-2);font-weight:500}

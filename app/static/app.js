@@ -1,4 +1,4 @@
-// Today page: autosave drafts, CodeMirror for coding questions, progress. Report page: poll until done.
+// Today page: autosave drafts and multiple-choice picks, CodeMirror for coding questions, progress. Report page: poll until done.
 (function () {
   const timers = {};
   function save(qid, text) {
@@ -27,7 +27,13 @@
       const tick = document.querySelector('.ticks a[data-qid="' + t.dataset.qid + '"]');
       if (tick) tick.classList.toggle("done", done);
     });
-    p.textContent = n + " of " + areas.length + " answered";
+    const picks = document.querySelectorAll(".ticks a[data-mcq]");
+    picks.forEach(a => {
+      const done = !!document.querySelector('input[data-mcq="' + a.dataset.mcq + '"]:checked');
+      if (done) n++;
+      a.classList.toggle("done", done);
+    });
+    p.textContent = n + " of " + (areas.length + picks.length) + " answered";
   }
   document.querySelectorAll("textarea[data-qid]").forEach(t => {
     const qid = t.dataset.qid;
@@ -40,6 +46,14 @@
       t.addEventListener("input", () => save(qid, t.value));
     }
   });
+  // Multiple choice: save each pick as it's made
+  document.querySelectorAll("input[data-mcq]").forEach(r => r.addEventListener("change", async () => {
+    progress();
+    try {
+      await fetch("/api/mcq", {method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({mcq_id: Number(r.dataset.mcq), choice: Number(r.value)})});
+    } catch (e) { /* the pick is still in the form and is sent on submit */ }
+  }));
   const form = document.getElementById("answers");
   if (form) form.addEventListener("submit", () => Object.values(editors).forEach(cm => cm.save()));
   progress();
@@ -53,6 +67,14 @@
       if (j.status) location.href = "/";
       else if (j.error) s.textContent = "Writing the questions failed: " + j.error;
     }, 5000);
+  }
+  // Waiting for Claude to read the resume
+  const reading = document.getElementById("reading");
+  if (reading) {
+    setInterval(async () => {
+      const j = await (await fetch("/api/profile/status")).json();
+      if (j.status !== "reading") location.reload();
+    }, 4000);
   }
   // Waiting for grading
   const pending = document.getElementById("pending");

@@ -43,9 +43,11 @@ def process_pipeline(iso: str) -> None:
                JOIN questions q ON q.id=g.question_id WHERE q.date=?""",
             (float(db.get_setting("pass_score")), iso),
         ).fetchone()
+        mcq = conn.execute("SELECT COUNT(*) n, COALESCE(SUM(chosen = answer), 0) r FROM mcqs WHERE date=?",
+                           (iso,)).fetchone()
     try:
         if db.get_setting("email_from"):
-            mailer.send_report(iso, stats["avg"] or 0, stats["wrong"] or 0)
+            mailer.send_report(iso, stats["avg"] or 0, stats["wrong"] or 0, mcq["r"], mcq["n"])
     except Exception as e:
         log.warning("report email failed: %s", e)
     with db.tx() as conn:
@@ -126,8 +128,9 @@ def _tick(now: datetime) -> None:
         with db.tx() as conn:
             titles = [r["title"] for r in conn.execute(
                 "SELECT title FROM questions WHERE date=? ORDER BY position", (iso,))]
+            n_mcq = conn.execute("SELECT COUNT(*) FROM mcqs WHERE date=?", (iso,)).fetchone()[0]
         try:
-            mailer.send_ready(iso, titles)
+            mailer.send_ready(iso, titles, n_mcq)
             with db.tx() as conn:
                 conn.execute(
                     "UPDATE daily_sets SET ready_email_sent=1, last_reminder_at=COALESCE(?, last_reminder_at) WHERE date=?",

@@ -16,6 +16,7 @@
     <div class="cell {% if s is none %}unseen{% elif s < 4 %}s0{% elif s < 6 %}s1{% elif s < 7 %}s2{% elif s < 8.5 %}s3{% else %}s4{% endif %}"
       title="{{ t.miss_summary or '' }}">
       <div class="name">{{ t.name }}</div>
+      {% if t.on_resume %}<div class="small resume-tag">On your resume</div>{% endif %}
       <div class="small">
         {% if s is none %}<span>Not asked yet</span>{% else %}<span>{{ '%.1f' % s }} avg, asked {{ t.times_asked }}×</span>{% endif %}
         <span class="gauge" data-l="{{ t.level }}" title="Next question: {{ levels[t.level] }}"><i aria-hidden="true"><b></b><b></b><b></b><b></b></i>{{ levels[t.level]|capitalize }}</span>

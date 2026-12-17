@@ -55,13 +55,14 @@ def _wrap(body: str) -> str:
     )
 
 
-def send_ready(day_iso: str, titles: list[str]) -> None:
+def send_ready(day_iso: str, titles: list[str], n_mcq: int = 0) -> None:
     lines = "\n".join(f"{i}. {t}" for i, t in enumerate(titles, 1))
     items = "".join(f"<li>{t}</li>" for t in titles)
+    extra = f"Plus {n_mcq} quick multiple-choice revision questions." if n_mcq else ""
     send(
-        f"Today's {len(titles)} interview questions are ready ({day_iso})",
-        f"Your questions for {day_iso}:\n\n{lines}\n\nAnswer here: {config.APP_URL}",
-        _wrap(f"<h2>Today's questions ({day_iso})</h2><ol>{items}</ol>"),
+        f"Today's {len(titles) + n_mcq} interview questions are ready ({day_iso})",
+        f"Your questions for {day_iso}:\n\n{lines}\n\n{extra}\n\nAnswer here: {config.APP_URL}",
+        _wrap(f"<h2>Today's questions ({day_iso})</h2><ol>{items}</ol>" + (f"<p>{extra}</p>" if extra else "")),
     )
 
 
@@ -81,12 +82,14 @@ def send_reminder(day_iso: str, answered: int, next_at: str | None = None) -> No
     )
 
 
-def send_report(day_iso: str, avg: float, wrong: int) -> None:
+def send_report(day_iso: str, avg: float, wrong: int, mcq_right: int = 0, mcq_total: int = 0) -> None:
     url = f"{config.APP_URL}/report/{day_iso}"
+    rev = f"Quick revision: {mcq_right} of {mcq_total} right." if mcq_total else ""
     send(
         f"Report card {day_iso}: avg {avg:.1f}/10, {wrong} to review",
-        f"Average {avg:.1f}/10. {wrong} questions below the pass mark, with reading material.\n\n{url}",
+        f"Average {avg:.1f}/10. {wrong} questions below the pass mark, with reading material. {rev}\n\n{url}",
         _wrap(f"<h2>Report card: {day_iso}</h2><p>Average <b>{avg:.1f}/10</b>. "
               f"<b>{wrong}</b> below the pass mark, each with reading material.</p>"
-              f'<p><a href="{url}">View report</a></p>'),
+              + (f"<p>{rev}</p>" if rev else "")
+              + f'<p><a href="{url}">View report</a></p>'),
     )

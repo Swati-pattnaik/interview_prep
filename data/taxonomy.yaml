@@ -1,5 +1,6 @@
 # Topic taxonomy. Add or remove freely; new entries are picked up on restart.
-# Tracks: research_engineer, data_science, llm_engineer, system_design
+# Tracks: research_engineer, data_science, llm_engineer, system_design, dsa
+# (tracks can be switched off on the Profile page)
 
 research_engineer:
   - Bias-variance tradeoff and double descent
@@ -133,3 +134,31 @@ system_design:
   - Model monitoring, drift detection and retraining
   - Online vs offline inference and feature freshness
   - Data labeling and active learning pipelines
+
+# Data structures and algorithms, as asked in the coding rounds of ML, DS and AI roles:
+# problems framed around data, ranking, streams, sampling and sequences.
+dsa:
+  - Complexity analysis (Big-O time and space, amortized cost)
+  - Arrays and hashing (counting, deduplication, group-by in pure Python)
+  - Two pointers and sliding window (moving averages, streaming metrics)
+  - Prefix sums and cumulative statistics
+  - Binary search (sorted data, thresholds, search over the answer)
+  - Sorting and custom comparators (ranking, ties, stable sort)
+  - Heaps and top-k (top-k frequent items, k closest points, running median)
+  - Intervals (merging, sessionization, overlapping events)
+  - Stacks, queues and monotonic stacks
+  - Hash map and linked list design (LRU cache, LFU cache)
+  - Trees (traversals, BST operations, lowest common ancestor)
+  - Tries and string algorithms (autocomplete, tokenization, pattern matching)
+  - Graphs (BFS, DFS, connected components)
+  - Union-find (entity resolution, clustering by links)
+  - Topological sort (DAG scheduling, computation graphs)
+  - Shortest paths (Dijkstra, BFS on grids)
+  - Dynamic programming on sequences (edit distance, LIS, longest common subsequence)
+  - Dynamic programming for ML (Viterbi, dynamic time warping, beam search)
+  - Recursion and backtracking (subsets, permutations, combinations)
+  - Randomized algorithms (reservoir sampling, weighted sampling, Fisher-Yates shuffle)
+  - Streaming and sketching (Bloom filter, count-min sketch, HyperLogLog)
+  - Similarity hashing (MinHash, locality-sensitive hashing)
+  - Nearest neighbor search (brute-force kNN, KD-trees, vectorized distances)
+  - Matrix and grid algorithms (sparse matrix multiply, spiral traversal, flood fill)
